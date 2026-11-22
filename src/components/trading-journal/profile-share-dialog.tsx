@@ -115,26 +115,22 @@ export function ProfileShareDialog({
         className="max-h-[90vh] w-[calc(100vw-48px)] max-w-[920px] overflow-hidden border-border bg-background p-0"
         overlayClassName="bg-black/80 backdrop-blur-sm"
       >
-        <DialogHeader className="border-b border-border px-4 py-3">
-          <div className="flex items-start gap-3 pr-8">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => onOpenChange(false)}
-              aria-label="Torna al profilo"
-              className="h-10 w-10 shrink-0 rounded-lg border border-transparent bg-transparent text-muted-foreground hover:border-border hover:bg-secondary/40 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring/50"
-            >
-              <ArrowLeft className="size-4" />
-            </Button>
+        <DialogHeader className="border-b border-border px-4 py-3 pr-24 text-left">
+          {/* Back arrow just before the X, as in the trade windows. */}
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            aria-label="Torna al profilo"
+            title="Indietro"
+            className="absolute right-10 top-2 z-10 flex size-8 items-center justify-center rounded-lg opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-1 focus-visible:ring-ring/50"
+          >
+            <ArrowLeft className="size-4" />
+          </button>
 
-            <div className="min-w-0">
-              <DialogTitle className="font-sans tabular-nums text-lg">Profilo trader</DialogTitle>
-              <DialogDescription>
-                Card profilo pronta da salvare o condividere.
-              </DialogDescription>
-            </div>
-          </div>
+          <DialogTitle className="font-sans tabular-nums text-lg">Profilo trader</DialogTitle>
+          <DialogDescription>
+            Card profilo pronta da salvare o condividere.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="ej-scrollbar flex max-h-[calc(90vh-132px)] flex-col overflow-y-auto overscroll-contain p-3">
@@ -169,7 +165,7 @@ export function ProfileShareDialog({
             type="button"
             onClick={handleDownload}
             disabled={isExporting || isCopying}
-            className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+            className="gap-2 bg-profit text-background hover:bg-profit/90"
           >
             <Download className="size-4" />
             {isExporting ? 'Salvataggio...' : 'Salva come immagine'}

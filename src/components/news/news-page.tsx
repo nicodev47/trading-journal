@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Folder, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -12,6 +13,7 @@ import {
   getNewsDayKey,
   groupNewsByDay,
   parseStoredNewsFilters,
+  shiftWeek,
   type NewsEvent,
   type NewsFilters,
   type NewsImpact,
@@ -35,6 +37,19 @@ const dayLabel = (dayKey: string) =>
     day: 'numeric',
     month: 'short',
   });
+
+const weekLabel = (weekKey: string) => {
+  const start = new Date(`${weekKey}T12:00:00`);
+  const end = new Date(`${shiftWeek(weekKey, 0)}T12:00:00`);
+
+  end.setDate(end.getDate() + 4);
+
+  const month = (date: Date) => date.toLocaleDateString('it-IT', { month: 'short' });
+
+  return start.getMonth() === end.getMonth()
+    ? `${start.getDate()} – ${end.getDate()} ${month(end)}`
+    : `${start.getDate()} ${month(start)} – ${end.getDate()} ${month(end)}`;
+};
 
 function ImpactIcon({ impact }: { impact: NewsImpact }) {
   return <Folder className={cn('size-[18px] shrink-0 fill-current', IMPACT_META[impact].className)} />;
@@ -69,7 +84,14 @@ function EventRow({ event }: { event: NewsEvent }) {
 }
 
 export function NewsPage() {
-  const { events, fetchedAt, loading, error, refresh } = useNews();
+  const {
+    events,
+    fetchedAt,
+    loading,
+    error,
+    weekKey,
+    refresh,
+  } = useNews();
   const [filters, setFilters] = useState<NewsFilters>(() => {
     try {
       return parseStoredNewsFilters(localStorage.getItem(FILTERS_KEY));
@@ -119,8 +141,12 @@ export function NewsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
         <div className="flex items-baseline gap-2.5">
           <h2 className="font-sans text-xs font-semibold uppercase tracking-wider">News</h2>
-          <span className="font-sans text-xs text-muted-foreground">Forex Factory · questa settimana</span>
+          <span className="font-sans text-xs text-muted-foreground">Forex Factory</span>
         </div>
+
+        <span className="font-sans text-xs font-medium text-foreground">
+          {weekKey ? weekLabel(weekKey) : '—'}
+        </span>
 
         <div className="flex items-center gap-2">
           <Popover>

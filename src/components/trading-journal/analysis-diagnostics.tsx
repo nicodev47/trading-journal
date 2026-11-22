@@ -27,6 +27,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useStreamerMode } from '@/contexts/streamer-mode-context';
+import { useReview } from '@/contexts/review-context';
+import { isReviewed } from '@/lib/journal-review';
 import { usePreferences } from '@/contexts/preferences-context';
 import { TradeDetailDialog } from '@/components/trading-journal/trade-detail-dialog';
 import { TradeGroupDetailDialog } from '@/components/trading-journal/trade-group-detail-dialog';
@@ -72,6 +74,7 @@ type TradeLogFilters = {
   setup: string;
   tag: string;
   favoritesOnly: 'yes' | 'no';
+  notesOnly: 'yes' | 'no';
   displayOrder: 'latest' | 'earliest' | 'profit-high' | 'profit-low';
   dateFrom: string;
   dateTo: string;
@@ -84,6 +87,7 @@ const DEFAULT_TRADE_LOG_FILTERS: TradeLogFilters = {
   setup: 'all',
   tag: 'all',
   favoritesOnly: 'no',
+  notesOnly: 'no',
   displayOrder: 'latest',
   dateFrom: '',
   dateTo: '',
@@ -129,14 +133,24 @@ const WEEKDAYS = [
 
 const SETUP_COLORS = [
   '#34d27b',
-  '#8e8e93',
-  '#0f766e',
   '#5eead4',
+  '#0f766e',
   '#4f8f84',
   '#2f6f67',
   '#7aa89f',
   '#355b57',
 ];
+
+/** Fixed colours for the named setups; the others take the palette in order. "Senza Setup" is always grey. */
+const FIXED_SETUP_COLORS: Record<string, string> = {
+  Continuation: '#34d27b',
+  'Reversal Sequence': '#5eead4',
+  'Reversal Sequence Failed': '#0f766e',
+  'Senza Setup': '#8e8e93',
+};
+
+const setupColor = (name: string, index: number) =>
+  FIXED_SETUP_COLORS[name] ?? SETUP_COLORS[index % SETUP_COLORS.length];
 
 function netPnl(trade: Trade) {
   return trade.pnl - trade.commission;
@@ -436,6 +450,7 @@ export function AnalysisDiagnostics({
   onUpdateTrade,
 }: AnalysisDiagnosticsProps) {
   const { streamerMode } = useStreamerMode();
+  const reviews = useReview();
   const { preferences } = usePreferences();
   const [selectedTrade, setSelectedTrade] = useState<Trade | null>(null);
   const [tradeGroupDialog, setTradeGroupDialog] =
@@ -694,6 +709,27 @@ export function AnalysisDiagnostics({
     },
     [data.tradeLog, preferences.setups]
   );
+  // Legend order: the setups as listed in the preferences, "Senza Setup" always last.
+  const legendSetupData = useMemo(() => {
+    const rank = (name: string) => {
+      if (name === 'Senza Setup') return Number.POSITIVE_INFINITY;
+
+      const index = preferences.setups.indexOf(name);
+
+      return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+    };
+
+    return [...data.setupChartData].sort(
+      (a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, 'it')
+    );
+  }, [data.setupChartData, preferences.setups]);
+
+  // The ring runs the other way round: after the first setup, the rest come in reverse, so the
+  // last legend entry ("Senza Setup") lands at the bottom of the ring.
+  const donutSetupData = useMemo(
+    () => [...legendSetupData.slice(0, 1), ...legendSetupData.slice(1).reverse()],
+    [legendSetupData]
+  );
   const availableAssets = useMemo(
     () => {
       const tradeAssets = data.tradeLog
@@ -722,6 +758,7 @@ export function AnalysisDiagnostics({
     tradeLogFilters.setup !== 'all' ||
     tradeLogFilters.tag !== 'all' ||
     tradeLogFilters.favoritesOnly !== 'no' ||
+    tradeLogFilters.notesOnly !== 'no' ||
     tradeLogFilters.displayOrder !== 'latest' ||
     tradeLogFilters.dateFrom !== '' ||
     tradeLogFilters.dateTo !== '';
@@ -775,6 +812,11 @@ export function AnalysisDiagnostics({
           return false;
         }
 
+        // "With reviewer notes": only the trades a reviewer commented (notes or drawings on the images).
+        if (tradeLogFilters.notesOnly === 'yes' && !isReviewed(reviews?.reviews[trade.id])) {
+          return false;
+        }
+
         if (tradeLogFilters.dateFrom && dateKey < tradeLogFilters.dateFrom) {
           return false;
         }
@@ -803,7 +845,7 @@ export function AnalysisDiagnostics({
 
       return getTradeSortTime(b) - getTradeSortTime(a);
     });
-  }, [data.tradeLog, tradeLogFilters]);
+  }, [data.tradeLog, tradeLogFilters, reviews]);
   const totalTradeLogPages = Math.max(
     1,
     Math.ceil(filteredTradeLog.length / PAGE_SIZE)
@@ -1050,7 +1092,7 @@ export function AnalysisDiagnostics({
                       tabIndex={-1}
                     >
                       <defs>
-                        {data.setupChartData.map((entry, index) => (
+                        {donutSetupData.map((entry, index) => (
                           <linearGradient
                             key={`setupGradient-${entry.name}`}
                             id={`setupGradient-${index}`}
@@ -1061,19 +1103,19 @@ export function AnalysisDiagnostics({
                           >
                             <stop
                               offset="0%"
-                              stopColor={SETUP_COLORS[index % SETUP_COLORS.length]}
+                              stopColor={setupColor(entry.name, index)}
                               stopOpacity={0.45}
                             />
                             <stop
                               offset="100%"
-                              stopColor={SETUP_COLORS[index % SETUP_COLORS.length]}
+                              stopColor={setupColor(entry.name, index)}
                               stopOpacity={1}
                             />
                           </linearGradient>
                         ))}
                       </defs>
                       <Pie
-                        data={data.setupChartData}
+                        data={donutSetupData}
                         dataKey="value"
                         nameKey="name"
                         innerRadius={58}
@@ -1093,7 +1135,7 @@ export function AnalysisDiagnostics({
                           }
                         }}
                       >
-                        {data.setupChartData.map((entry, index) => (
+                        {donutSetupData.map((entry, index) => (
                           <Cell
                             key={entry.name}
                             fill={`url(#setupGradient-${index})`}
@@ -1119,7 +1161,7 @@ export function AnalysisDiagnostics({
                 </div>
 
                 <div className="space-y-2">
-                  {data.setupChartData.map((setup, index) => (
+                  {legendSetupData.map((setup, index) => (
                     <div
                       key={setup.name}
                       className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2 py-1.5 font-sans tabular-nums text-xs transition-colors hover:bg-secondary/30"
@@ -1129,8 +1171,7 @@ export function AnalysisDiagnostics({
                         <span
                           className="size-2.5 shrink-0 rounded-sm"
                           style={{
-                            backgroundColor:
-                              SETUP_COLORS[index % SETUP_COLORS.length],
+                            backgroundColor: setupColor(setup.name, index),
                           }}
                         />
                         <span className="truncate">{setup.name}</span>
@@ -1768,6 +1809,22 @@ export function AnalysisDiagnostics({
                   />
                 </FilterField>
               </div>
+
+              <FilterField label="Mostra solo con note del revisore">
+                <select
+                  value={tradeLogFilters.notesOnly}
+                  onChange={(event) =>
+                    setTradeLogFilters((filters) => ({
+                      ...filters,
+                      notesOnly: event.target.value as TradeLogFilters['notesOnly'],
+                    }))
+                  }
+                  className="ej-filter-select h-9 rounded-lg border border-border bg-background/60 px-3 font-sans text-xs text-foreground outline-none transition-colors hover:bg-secondary/40 focus:border-ring/60"
+                >
+                  <option value="no">No</option>
+                  <option value="yes">Sì</option>
+                </select>
+              </FilterField>
             </div>
 
             <div className="mt-3 flex items-center justify-between gap-3">

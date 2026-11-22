@@ -1,5 +1,6 @@
 'use client';
 
+import { MotivationZone } from './motivation-zone';
 import { useStreamerMode } from '@/contexts/streamer-mode-context';
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -19,8 +20,9 @@ import { cn } from '@/lib/utils';
 import { TradingCalendar } from '@/components/trading-journal/trading-calendar';
 import { DailyAnalysisDialog } from './daily-analysis-dialog';
 
-// Two states only: something was entered that day (green) or nothing (off).
-const LEVEL_CLASSES = ['bg-white/[0.06]', 'bg-profit', 'bg-profit', 'bg-profit'];
+// Nothing (off), a case study only (violet, as in the calendar) or a trading day (green).
+// Heatmap by kind: nothing, a case study (faded green), a losing day (dark green), a day with a winning trade (green).
+const LEVEL_CLASSES = ['bg-white/[0.06]', 'bg-[#b9ecd2]', 'bg-[#1d6b45]', 'bg-profit'];
 const ACTIVITY_LABEL = ['niente', 'caso studio', 'trade (loss)', 'trade'];
 const MONTH_LABELS = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
@@ -72,7 +74,16 @@ export function ProgressTrackerPage({
   const { progressQuarters } = useStreamerMode();
 
   const levels = useMemo(() => getActivityLevels(dailyAnalyses, trades), [dailyAnalyses, trades]);
-  const streaks = useMemo(() => computeStreaks(levels, today), [levels, today]);
+  // Streaks belong to the year on screen: a past year ends on its last day, a future one has none yet.
+  const yearLevels = useMemo(
+    () => new Map(Array.from(levels).filter(([date]) => date.startsWith(`${year}-`))),
+    [levels, year]
+  );
+  const streakEnd = useMemo(
+    () => (year === today.getFullYear() ? today : new Date(year, 11, 31, 12)),
+    [year, today]
+  );
+  const streaks = useMemo(() => computeStreaks(yearLevels, streakEnd), [yearLevels, streakEnd]);
   const summary = useMemo(() => summarizeYear(year, levels), [year, levels]);
   const weeks = useMemo(() => buildHeatmap(year, levels), [year, levels]);
   const entryByDate = useMemo(
@@ -122,7 +133,7 @@ export function ProgressTrackerPage({
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 [&>*]:min-w-0">
         <StatTile
           title="Serie attuale"
-          value={`${streaks.current} ${streaks.current === 1 ? 'giorno' : 'giorni'}`}
+          value={`${streaks.current} ${streaks.current === 1 ? 'giorno' : 'giorni'}${streaks.current > 14 ? ' 🔥' : ''}`}
           hint="Giorni di fila con un trade o un caso studio"
         />
         <StatTile
@@ -223,7 +234,9 @@ export function ProgressTrackerPage({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-sans text-[11px] text-muted-foreground">
             {[
               ['Nessuna attività', 0],
-              ['Attività registrata', 3],
+              ['Caso studio', 1],
+              ['Trade in profitto', 3],
+              ['Trade in perdita', 2],
             ].map(([label, level]) => (
               <span key={label} className="flex items-center gap-1.5">
                 <span className={cn('size-[14px] rounded-[3px]', LEVEL_CLASSES[level as number])} />
@@ -236,6 +249,7 @@ export function ProgressTrackerPage({
 
       <TradingCalendar
         readOnly
+        onMonthChange={month => setYear(month.getFullYear())}
         trades={trades}
         weeklyPlans={[]}
         activeWorkspace="personal"
@@ -254,11 +268,14 @@ export function ProgressTrackerPage({
               manual:
                 Boolean(entry?.analysis.trim()) ||
                 Boolean(entry?.observations.trim()) ||
+                Object.values(entry?.tradeNotes ?? {}).some(note => note.trim()) ||
                 (entry?.attachments?.length ?? 0) > 0,
             };
           },
         }}
       />
+
+      <MotivationZone />
 
       {selectedDate && (
         <DailyAnalysisDialog

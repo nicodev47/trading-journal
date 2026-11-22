@@ -130,3 +130,23 @@ export function parseStoredNewsFilters(raw: string | null): NewsFilters {
     return DEFAULT_NEWS_FILTERS;
   }
 }
+
+/** YYYY-MM-DD of the Monday of the week an event falls in (Rome time). */
+export function weekKeyOf(timestamp: number): string {
+  const [year, month, day] = getNewsDayKey(timestamp).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const weekday = (date.getUTCDay() + 6) % 7;
+
+  date.setUTCDate(date.getUTCDate() - weekday);
+
+  return date.toISOString().slice(0, 10);
+}
+
+export const shiftWeek = (key: string, weeks: number) => {
+  const date = new Date(`${key}T00:00:00Z`);
+
+  date.setUTCDate(date.getUTCDate() + weeks * 7);
+
+  return date.toISOString().slice(0, 10);
+};
+

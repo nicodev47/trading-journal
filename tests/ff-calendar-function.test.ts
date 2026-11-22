@@ -39,3 +39,21 @@ test('se il feed risponde 429 o fallisce, restituisce 502 senza cache', async ()
     }
   }
 });
+
+test('con ?week=next legge il feed della settimana prossima', async () => {
+  let requested = '';
+
+  globalThis.fetch = (async (url: string) => {
+    requested = url;
+    return new Response('[]', { status: 200 });
+  }) as unknown as typeof fetch;
+
+  try {
+    await handler(new Request('https://example.com/api/ff-calendar?week=next'));
+    assert.match(requested, /ff_calendar_nextweek\.json$/);
+    await handler(new Request('https://example.com/api/ff-calendar'));
+    assert.match(requested, /ff_calendar_thisweek\.json$/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

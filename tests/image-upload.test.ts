@@ -20,3 +20,15 @@ test('riconosce le immagini incorporate', () => {
   assert.equal(isDataImage('data:image/jpeg;base64,AAAA'), true);
   assert.equal(isDataImage('https://example.com/a.png'), false);
 });
+
+test('normalizeLink accetta indirizzi e rifiuta il testo semplice', async () => {
+  const { normalizeLink } = await import('../src/lib/image-upload.ts');
+
+  assert.equal(normalizeLink('https://www.tradingview.com/x/AbC123/'), 'https://www.tradingview.com/x/AbC123/');
+  assert.equal(normalizeLink(' www.tradingview.com/x/AbC123/ '), 'https://www.tradingview.com/x/AbC123/');
+  assert.equal(normalizeLink('drive.google.com/file/d/abc/view'), 'https://drive.google.com/file/d/abc/view');
+  assert.equal(normalizeLink(': viene aggiunto subito al trade.'), null);
+  assert.equal(normalizeLink('analisi del trade'), null);
+  assert.equal(normalizeLink('http://localhost'), null);
+  assert.equal(normalizeLink(''), null);
+});

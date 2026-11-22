@@ -37,14 +37,11 @@ interface TradeLogProps {
 
 /** Latest trades first, ten at a time, for the dashboard. */
 export function TradeLog({ trades, onOpenTrade }: TradeLogProps) {
-  const { streamerMode } = useStreamerMode();
+  const { streamerMode, showTradeNotes } = useStreamerMode();
   const [isPaginationMode, setIsPaginationMode] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const sorted = useMemo(
-    () =>
-      [...trades].sort(
-        (a, b) => (dateOf(b)?.getTime() ?? 0) - (dateOf(a)?.getTime() ?? 0)
-      ),
+    () => [...trades].sort((a, b) => (dateOf(b)?.getTime() ?? 0) - (dateOf(a)?.getTime() ?? 0)),
     [trades]
   );
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
@@ -59,9 +56,11 @@ export function TradeLog({ trades, onOpenTrade }: TradeLogProps) {
     <div className="overflow-hidden rounded-2xl border border-border bg-card">
       <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
         <h2 className="font-sans text-[15px] font-semibold tracking-tight">Trade log</h2>
-        <span className="font-sans text-xs tabular-nums text-muted-foreground">
-          {trades.length} trade
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="font-sans text-xs tabular-nums text-muted-foreground">
+            {trades.length} trade
+          </span>
+        </div>
       </div>
 
       {sorted.length === 0 ? (
@@ -71,7 +70,7 @@ export function TradeLog({ trades, onOpenTrade }: TradeLogProps) {
       ) : (
         <>
           <div className="ej-scrollbar overflow-x-auto">
-            <table className="w-full min-w-[860px] border-collapse font-sans text-xs tabular-nums">
+            <table className="w-full min-w-[640px] border-collapse font-sans text-xs tabular-nums">
               <thead>
                 <tr className="border-b border-border text-left text-[11px] text-muted-foreground">
                   <th className="px-4 py-2.5 font-medium sm:px-5">Data</th>
@@ -80,7 +79,7 @@ export function TradeLog({ trades, onOpenTrade }: TradeLogProps) {
                   <th className="px-3 py-2.5 text-center font-medium">Direzione</th>
                   <th className="px-3 py-2.5 text-center font-medium">Setup</th>
                   <th className="px-3 py-2.5 text-center font-medium">P&L</th>
-                  <th className="px-3 py-2.5 text-center font-medium">Note</th>
+                  {showTradeNotes && <th className="px-3 py-2.5 text-center font-medium">Note</th>}
                   <th className="px-4 py-2.5 text-right font-medium sm:px-5" />
                 </tr>
               </thead>
@@ -119,18 +118,20 @@ export function TradeLog({ trades, onOpenTrade }: TradeLogProps) {
                       >
                         {streamerMode ? '******' : money(pnl)}
                       </td>
-                      <td className="px-3 py-3">
-                        <div
-                          className="mx-auto max-w-[340px] overflow-hidden text-center text-[11px] leading-[1.4] text-muted-foreground"
-                          style={{
-                            display: '-webkit-box',
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: 'vertical',
-                          }}
-                        >
-                          {trade.notes?.trim() || '—'}
-                        </div>
-                      </td>
+                      {showTradeNotes && (
+                        <td className="px-3 py-3">
+                          <div
+                            className="mx-auto max-w-[340px] overflow-hidden text-center text-[11px] leading-[1.4] text-muted-foreground"
+                            style={{
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                            }}
+                          >
+                            {trade.notes?.trim() || '—'}
+                          </div>
+                        </td>
+                      )}
                       <td className="px-4 py-2 text-right sm:px-5">
                         <Button
                           type="button"

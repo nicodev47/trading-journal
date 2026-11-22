@@ -45,7 +45,7 @@ export function ShareCardPreview({
   }, [desktopScale, width]);
 
   return (
-    <div ref={containerRef} className="w-full overflow-hidden">
+    <div ref={containerRef} className="w-full select-none overflow-hidden">
       <div
         className="relative mx-auto"
         style={{

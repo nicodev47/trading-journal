@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { CalendarDay, type AnalysisCell } from './calendar-day';
 import { isUsBankHoliday } from '@/lib/bank-holidays';
+import { useBankHolidayUpdates } from '@/hooks/use-bank-holiday-updates';
 import { WeekSummary } from './week-summary';
 import { MonthYearPicker } from './month-year-picker';
 import {
@@ -55,6 +56,8 @@ interface TradingCalendarProps {
     title: string;
     getCell: (dateKey: string) => AnalysisCell;
   };
+  /** Called with the shown month whenever it changes (arrows or picker). */
+  onMonthChange?: (month: Date) => void;
 }
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
@@ -114,9 +117,12 @@ export function TradingCalendar({
   readOnly = false,
   hideActions = false,
   analysisMode,
+  onMonthChange,
 }: TradingCalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const { sundayWeekStart, showBankHolidays, showMonthlyPnl, streamerMode } = useStreamerMode();
+  // Weekly online check of the bank holidays: the calendar redraws when a new one turns up.
+  useBankHolidayUpdates();
   const calendarTrades = useMemo(
     () => filterCalendarTrades(trades, true),
     [trades]
@@ -129,6 +135,12 @@ export function TradingCalendar({
       ),
     [navigationTrades]
   );
+
+  useEffect(() => {
+    onMonthChange?.(currentMonth);
+    // Only the month itself triggers this: the callback can change every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentMonth]);
 
   useEffect(() => {
     if (!importTargetMonth) return;

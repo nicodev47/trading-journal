@@ -1,5 +1,8 @@
 'use client';
 
+import { MessageSquare } from 'lucide-react';
+import { useReview } from '@/contexts/review-context';
+import { isReviewed } from '@/lib/journal-review';
 import { getEmotion } from '@/lib/trade-emotions';
 import { type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
@@ -33,10 +36,6 @@ interface CalendarDayProps {
   onClick: () => void;
 }
 
-const ANALYSIS_STYLE = {
-  backgroundColor: 'rgba(255, 255, 255, 0.09)',
-  boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.14)',
-};
 
 const SETUP_LABELS: Record<string, string> = {
   Continuation: 'Cont',
@@ -97,6 +96,7 @@ const getUniqueTags = (trades: Trade[]) => {
   return tags;
 };
 
+
 export function CalendarDay({
   date,
   dayData,
@@ -118,6 +118,8 @@ export function CalendarDay({
     ? Array.from(new Set(dayData.trades.flatMap(trade => trade.emotions ?? [])))
     : [];
   const visibleEmotion = dayEmotions[0] ? getEmotion(dayEmotions[0]) : undefined;
+  const review = useReview();
+  const reviewedTrades = dayData ? dayData.trades.filter(trade => isReviewed(review?.reviews[trade.id])).length : 0;
   const hasTrades = dayData && dayData.tradeCount > 0;
   const pnl = dayData?.totalPnl ?? 0;
   const tradeCount = dayData?.tradeCount ?? 0;
@@ -143,6 +145,10 @@ export function CalendarDay({
   };
 
   const intensity = getIntensity();
+
+  const isCaseStudy = Boolean(analysis?.manual) && !hasTrades && !bankHoliday;
+  // The light green of the Costanza legend, translucent, with a hairline border of the same green.
+  const CASE_STUDY_STYLE = { backgroundColor: 'rgba(185, 236, 210, 0.34)', boxShadow: 'inset 0 0 0 1px rgba(185, 236, 210, 0.2)' };
 
   const getBackgroundStyle = () => {
     if (!hasTrades) return {};
@@ -228,7 +234,7 @@ export function CalendarDay({
         'group relative flex h-[78px] w-full min-w-0 cursor-pointer flex-col bg-background p-1 pb-4 text-left transition-colors hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring min-[380px]:h-[84px] min-[380px]:p-1.5 min-[380px]:pb-4 sm:h-[92px] sm:p-2 sm:pb-5 md:h-[106px] md:p-2.5 md:pb-6',
         isToday && 'ring-1 ring-inset ring-white/35'
       )}
-      style={analysis?.manual && !hasTrades ? ANALYSIS_STYLE : getBackgroundStyle()}
+      style={isCaseStudy ? CASE_STUDY_STYLE : getBackgroundStyle()}
     >
       <div className="flex h-full w-full min-w-0 flex-col gap-1 sm:gap-1.5">
         <span
@@ -239,6 +245,15 @@ export function CalendarDay({
         >
           {date.getDate()}
         </span>
+
+        {/* A case study is written like the P&L of a trading day, in the violet of analysis days. */}
+
+        {isCaseStudy && (
+          // Written like the P&L of a trading day, in the light green of the case-study cell.
+          <span className="block w-full min-w-0 shrink-0 truncate font-sans text-[8px] font-semibold leading-tight tracking-tight text-[#b9ecd2] min-[380px]:text-[9px] sm:text-[11px] md:text-sm">
+            Caso studio
+          </span>
+        )}
 
         {hasTrades && (
           <>
@@ -309,12 +324,16 @@ export function CalendarDay({
 
       </div>
 
-      {analysis?.manual && !hasTrades && !bankHoliday && (
-        <div className="pointer-events-none absolute inset-x-1 inset-y-0 flex items-center justify-center">
-          <span className="max-w-full truncate rounded-full border border-border bg-background/70 px-1.5 py-[2px] font-sans text-[8px] font-medium leading-none text-foreground min-[380px]:text-[9px] sm:px-3 sm:py-1 sm:text-[11px]">
-            Caso studio
-          </span>
-        </div>
+
+
+      {reviewedTrades > 0 && (
+        <span
+          className="pointer-events-none absolute right-1 top-1 inline-flex items-center gap-0.5 rounded-full bg-[#0a84ff]/25 px-1.5 py-0.5 font-sans text-[9px] font-semibold leading-none text-[#8cc7ff] sm:right-1.5 sm:top-1.5"
+          title={`${reviewedTrades} ${reviewedTrades === 1 ? 'trade con note' : 'trade con note'}`}
+        >
+          <MessageSquare className="size-2.5" aria-hidden="true" />
+          {reviewedTrades}
+        </span>
       )}
 
       {bankHoliday && (

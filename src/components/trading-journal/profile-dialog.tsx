@@ -88,6 +88,10 @@ export function ProfileDialog({
     setShowBankHolidays,
     showAnalysisPreview,
     setShowAnalysisPreview,
+    showTradeNotes,
+    setShowTradeNotes,
+    showReviews,
+    setShowReviews,
   } = useStreamerMode();
 
   const profile = useMemo(() => {
@@ -223,13 +227,13 @@ export function ProfileDialog({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="gap-2 border border-[#6cb6ff]/55 bg-[#0a84ff]/15 font-medium text-foreground hover:border-[#8cc7ff]/70 hover:bg-[#0a84ff]/25 hover:text-foreground"
+                  className="h-10 gap-2 rounded-lg border border-[#6cb6ff]/55 bg-[#0a84ff]/15 px-3.5 font-sans text-sm font-medium text-foreground shadow-none transition-colors duration-150 hover:border-[#8cc7ff]/70 hover:bg-[#0a84ff]/25 hover:text-foreground hover:shadow-none dark:border-[#6cb6ff]/55 dark:bg-[#0a84ff]/15 dark:hover:border-[#8cc7ff]/70 dark:hover:bg-[#0a84ff]/25 dark:hover:text-foreground"
                   onClick={handleShare}
                 >
                   <span className="text-base leading-none" aria-hidden="true">
                     📷
                   </span>
-                  Share
+                  Condividi
                 </Button>
               </div>
 
@@ -630,6 +634,68 @@ export function ProfileDialog({
                       <span
                         className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-background shadow-sm transition-transform ${
                           showAnalysisPreview ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-border/70 bg-background/35 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-sans text-sm font-semibold text-foreground">
+                        Mostra le note
+                      </p>
+                      <p className="mt-1 font-sans text-xs leading-relaxed text-muted-foreground">
+                        Mostra il testo delle note dei trade nella colonna Note del trade log.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={showTradeNotes}
+                      aria-label="Mostra le note"
+                      onClick={() => setShowTradeNotes(!showTradeNotes)}
+                      className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors ${
+                        showTradeNotes
+                          ? 'border-profit/60 bg-profit'
+                          : 'border-border bg-input/80'
+                      }`}
+                    >
+                      <span
+                        className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-background shadow-sm transition-transform ${
+                          showTradeNotes ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-border/70 bg-background/35 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-sans text-sm font-semibold text-foreground">
+                        Visualizza annotazioni
+                      </p>
+                      <p className="mt-1 font-sans text-xs leading-relaxed text-muted-foreground">
+                        Mostra le note e i disegni ricevuti dal revisore sui tuoi trade.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={showReviews}
+                      aria-label="Visualizza annotazioni"
+                      onClick={() => setShowReviews(!showReviews)}
+                      className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors ${
+                        showReviews
+                          ? 'border-profit/60 bg-profit'
+                          : 'border-border bg-input/80'
+                      }`}
+                    >
+                      <span
+                        className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-background shadow-sm transition-transform ${
+                          showReviews ? 'translate-x-5' : 'translate-x-0'
                         }`}
                       />
                     </button>

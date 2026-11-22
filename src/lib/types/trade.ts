@@ -1,6 +1,41 @@
 export interface ScreenshotData {
   url: string;
   name: string;
+  /** Progress Tracker: number of the trade block (1, 2, …) the file belongs to; missing means 1. */
+  tradeSlot?: number;
+}
+
+/** A note a reviewer wrote on a trade. */
+export interface ReviewNote {
+  id: string;
+  text: string;
+  author: string;
+  createdAt: string;
+}
+
+/** A drawing on an image. Coordinates are relative to the image (0–1), so they fit any size. */
+export type AnnotationShape = {
+  id: string;
+  color: string;
+  /** Line thickness (pen, arrow, box), in pixels at a reference width of 800. Default 3. */
+  width?: number;
+  /** Scale of a text or a numbered marker. Default 1. */
+  size?: number;
+} & (
+  | { kind: 'pen'; points: [number, number][] }
+  | { kind: 'arrow'; x1: number; y1: number; x2: number; y2: number }
+  | { kind: 'line'; x1: number; y1: number; x2: number; y2: number }
+  | { kind: 'rect'; x: number; y: number; w: number; h: number }
+  | { kind: 'text'; x: number; y: number; text: string }
+  | { kind: 'marker'; x: number; y: number; n: number }
+);
+
+/** What a reviewer added to one trade: notes and drawings on its images (key: the image address). */
+export interface TradeReview {
+  reviewer: string;
+  notes: ReviewNote[];
+  annotations: Record<string, AnnotationShape[]>;
+  updatedAt: string;
 }
 
 export interface Trade {
@@ -47,6 +82,10 @@ export interface DailyAnalysis {
   date: string;
   analysis: string;
   observations: string;
+  /** What was seen in the 2nd, 3rd… trade of the day (keyed by its number); the 1st uses `observations`. */
+  tradeNotes?: Record<string, string>;
+  /** Numbers of the trades of the day marked as favourite. */
+  favoriteTrades?: number[];
   /** Legacy: no longer edited, kept so old backups still load. */
   caseStudies: CaseStudy[];
   /** Files and links of the day (charts, screenshots). */
@@ -107,6 +146,8 @@ export interface JournalState {
   customTags: string[];
   tagColors: Record<string, string>;
   weeklyPlans: WeeklyPlan[];
+  /** Notes and annotations from a reviewer, by trade id. */
+  reviews?: Record<string, TradeReview>;
   settings: {
     currency: string;
     defaultLotSize: number;

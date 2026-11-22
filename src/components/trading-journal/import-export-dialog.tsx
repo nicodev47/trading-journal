@@ -20,6 +20,7 @@ import {
   normalizeExportFileName,
 } from '@/lib/export-filename';
 import { parseJournalExport } from '@/lib/journal-export';
+import { countReviewedInExport } from '@/lib/journal-review';
 import { InvalidArchiveError, readJournalArchive } from '@/lib/journal-archive';
 import { storeArchiveAssets } from '@/lib/image-store';
 import { downloadJournalArchive } from '@/lib/journal-download';
@@ -214,6 +215,18 @@ export function ImportExportDialog({
     toast.success(`Backup ${selectedWorkspaceLabel} esportato`);
   };
 
+  /** Tells the author when the file brings comments from a reviewer. */
+  const announceReviews = (data: string) => {
+    const count = countReviewedInExport(data);
+
+    if (count === 0) return;
+
+    toast.success(count === 1 ? 'Hai ricevuto 1 trade commentato' : `Hai ricevuto ${count} trade commentati`, {
+      description: 'Li trovi evidenziati nel calendario e nel Trade log (filtro “Con note”).',
+      duration: 9000,
+    });
+  };
+
   const importDirectly = (data: string) => {
     const success = isFullBackup
       ? onImportAll?.(data, 'replace') ?? false
@@ -226,6 +239,7 @@ export function ImportExportDialog({
     }
 
     toast.success(`Dati importati in ${importTargetLabel}`);
+    announceReviews(data);
     handleClose();
     return true;
   };
@@ -369,6 +383,7 @@ export function ImportExportDialog({
     }
 
     toast.success(`Dati aggiunti in ${importTargetLabel}`);
+    announceReviews(pendingImportData);
     setIsAppendConfirmOpen(false);
     handleClose();
   };
@@ -639,7 +654,7 @@ export function ImportExportDialog({
                 <Button
                   type="button"
                   onClick={() => setIsAppendConfirmOpen(true)}
-                  className="gap-2 bg-profit text-background hover:bg-profit/90 hover:text-background"
+                  className="gap-2 bg-profit text-background hover:bg-profit/90"
                 >
                   <Upload className="size-4" />
                   Aggiungi ai dati attuali
@@ -741,7 +756,7 @@ export function ImportExportDialog({
             </Button>
             <Button
               type="button"
-              className="bg-white text-black hover:bg-white/90"
+              className="bg-profit text-background hover:bg-profit/90"
               onClick={() => {
                 const action = pendingConfirm;
 
@@ -802,7 +817,7 @@ export function ImportExportDialog({
             <Button
               type="button"
               onClick={handleAppendImport}
-              className="gap-2 bg-profit text-background hover:bg-profit/90 hover:text-background"
+              className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-background"
             >
               <Upload className="size-4" />
               Aggiungi dati

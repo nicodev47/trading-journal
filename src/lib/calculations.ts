@@ -135,12 +135,21 @@ export function calculateProfitFactorDetails(trades: Trade[]): ProfitFactorResul
 
   let grossProfit = 0;
   let grossLoss = 0;
+  let wins = 0;
+  let losses = 0;
 
   validTrades.forEach((trade) => {
     const pnl = normalizePnl(trade.pnl);
 
-    if (pnl > 0) grossProfit += pnl;
-    if (pnl < 0) grossLoss += Math.abs(pnl);
+    if (pnl > 0) {
+      grossProfit += pnl;
+      wins += 1;
+    }
+
+    if (pnl < 0) {
+      grossLoss += Math.abs(pnl);
+      losses += 1;
+    }
   });
 
   if (grossLoss === 0) {
@@ -152,7 +161,10 @@ export function calculateProfitFactorDetails(trades: Trade[]): ProfitFactorResul
     };
   }
 
-  const value = normalizePnl(grossProfit / grossLoss);
+  // Profit factor as shown in the dashboard: average win divided by average loss.
+  const averageWin = wins > 0 ? grossProfit / wins : 0;
+  const averageLoss = grossLoss / losses;
+  const value = normalizePnl(averageWin / averageLoss);
 
   return {
     value,

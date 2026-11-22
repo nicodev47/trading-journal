@@ -90,7 +90,6 @@ export function ProfileShareCard({
       <ShareCaption
         lines={[
           `${profile.rank.name} · Livello ${profile.level}`,
-          `${profile.totalXP} XP totali`,
         ]}
       />
 
@@ -111,7 +110,7 @@ export function ProfileShareCard({
         }
         name={identity.displayName}
         caption="Profilo trader"
-        right={`Livello ${profile.level}`}
+        right=""
       />
     </ShareCardFrame>
   );

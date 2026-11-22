@@ -64,7 +64,7 @@ export function OnboardingPreview({ draft }: { draft: JournalPreferences }) {
                 {draft.windows
                   .filter(window => window.name.trim())
                   .map(window => (
-                    <div key={window.id} className="flex justify-between gap-4">
+                    <div key={window.id} className="flex items-baseline gap-3">
                       <span>{window.name}</span>
                       <span className="tabular-nums text-muted-foreground">
                         {window.start}–{window.end}

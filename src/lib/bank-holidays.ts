@@ -50,5 +50,12 @@ export function getUsBankHolidays(year: number): Map<string, string> {
   );
 }
 
+/** Holidays found by the weekly online check that the rules above do not know (see bank-holiday-updates). */
+let extraHolidays: Record<string, string> = {};
+
+export function setExtraUsBankHolidays(dates: Record<string, string>) {
+  extraHolidays = { ...dates };
+}
+
 export const isUsBankHoliday = (dateKey: string) =>
-  getUsBankHolidays(Number(dateKey.slice(0, 4))).has(dateKey);
+  getUsBankHolidays(Number(dateKey.slice(0, 4))).has(dateKey) || dateKey in extraHolidays;

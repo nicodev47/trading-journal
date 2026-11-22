@@ -11,7 +11,7 @@ const INTRO_POINTS = [
   {
     icon: BarChart3,
     title: 'Statistiche basate sulle tue performance',
-    text: 'Analisi su misura che leggono i tuoi trade, i tuoi setup e i tuoi risultati.',
+    text: 'Analisi su misura che leggono i tuoi trade, i tuoi setup e le tue performance.',
   },
   {
     icon: Clock,
@@ -51,8 +51,9 @@ export function OnboardingIntro({ onStart }: { onStart: () => void }) {
     <div className="fixed inset-0 z-[100] overflow-y-auto bg-background">
       <div className="mx-auto flex min-h-full w-full max-w-[640px] flex-col items-center justify-center px-6 py-12 text-center">
         <Reveal delay={0}>
-          <div className="mb-8 flex size-14 items-center justify-center rounded-2xl bg-white/10">
-            <Moon className="size-7" />
+          {/* The app logo, in the same greens as the browser tab icon. */}
+          <div className="mb-8 flex size-14 items-center justify-center rounded-2xl bg-[#12382f]">
+            <Moon className="size-7 text-[#45d39d]" strokeWidth={2.4} />
           </div>
         </Reveal>
 
@@ -113,7 +114,7 @@ export function OnboardingIntro({ onStart }: { onStart: () => void }) {
         <Reveal delay={1900} className="mx-auto mt-8 max-w-[420px] text-center text-sm text-muted-foreground">
           <p className="text-balance">
             <ShieldCheck className="mr-2 inline size-4 align-[-3px]" />
-            Puoi modificare queste impostazioni quando vuoi successivamente all&apos;interno del tuo profilo.
+            Puoi modificare queste impostazioni quando preferisci successivamente all&apos;interno del tuo profilo.
           </p>
         </Reveal>
       </div>

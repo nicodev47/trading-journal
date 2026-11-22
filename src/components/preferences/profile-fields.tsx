@@ -82,9 +82,11 @@ interface ProfileFieldsProps {
   autoFocus?: boolean;
   fallbackInitials?: string;
   hint?: string;
+  /** Marks the name as mandatory (onboarding). */
+  required?: boolean;
 }
 
-export function ProfileFields({ name, photo, onChange, autoFocus, fallbackInitials, hint }: ProfileFieldsProps) {
+export function ProfileFields({ name, photo, onChange, autoFocus, fallbackInitials, hint, required }: ProfileFieldsProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
 
@@ -154,6 +156,8 @@ export function ProfileFields({ name, photo, onChange, autoFocus, fallbackInitia
         <Label htmlFor="profile-name">Nome</Label>
         <Input
           id="profile-name"
+          required={required}
+          aria-required={required || undefined}
           autoFocus={autoFocus}
           maxLength={MAX_NAME_LENGTH}
           placeholder="Es. Mario Rossi oppure il tuo username"

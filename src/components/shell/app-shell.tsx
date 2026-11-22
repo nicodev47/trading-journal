@@ -132,7 +132,7 @@ function NavList({
   };
 
   return (
-    <nav className="flex flex-col gap-1">
+    <nav className="flex select-none flex-col gap-1">
       {MAIN_ENTRIES.map(renderEntry)}
       {SOON_ENTRIES.length > 0 && (
         <>
@@ -195,9 +195,10 @@ export function AppShell({
     }
   };
 
+  // The app logo, in the same greens as the browser tab icon.
   const logo = (
-    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10">
-      <Moon className="size-[18px] text-foreground" />
+    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#12382f]">
+      <Moon className="size-[18px] text-[#45d39d]" strokeWidth={2.4} />
     </div>
   );
 

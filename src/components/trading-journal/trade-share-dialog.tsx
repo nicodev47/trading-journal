@@ -18,7 +18,10 @@ import { TradeShareCard } from './trade-share-card';
 
 interface TradeShareDialogProps {
   open: boolean;
+  /** The arrow: closes this window and goes back to the trade. */
   onOpenChange: (open: boolean) => void;
+  /** The X: closes this window and the ones under it. Without it the X acts like the arrow. */
+  onCloseAll?: () => void;
   trade: Trade | null;
   date: string;
   initialHandle?: string;
@@ -67,6 +70,7 @@ const getFileName = (trade: Trade, fallbackDate: string) => {
 export function TradeShareDialog({
   open,
   onOpenChange,
+  onCloseAll,
   trade,
   date,
   initialHandle = '',
@@ -107,7 +111,7 @@ export function TradeShareDialog({
     if (!trade || !cardRef.current) return;
 
     if (!navigator.clipboard?.write || !('ClipboardItem' in window)) {
-      toast.error('Copia immagine non supportata da questo browser. Usa Save as Image.');
+      toast.error('Copia immagine non supportata da questo browser. Usa “Salva come immagine”.');
       return;
     }
 
@@ -127,31 +131,29 @@ export function TradeShareDialog({
       ]);
       toast.success('Copiata negli appunti');
     } catch {
-      toast.error('Copia immagine non supportata da questo browser. Usa Save as Image.');
+      toast.error('Copia immagine non supportata da questo browser. Usa “Salva come immagine”.');
     } finally {
       setIsCopying(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => (next ? onOpenChange(true) : (onCloseAll ?? (() => onOpenChange(false)))())}>
       <DialogContent
         className="max-h-[90vh] w-[calc(100vw-48px)] max-w-[920px] overflow-hidden border-border bg-background p-0"
         overlayClassName="bg-black/80 backdrop-blur-sm"
       >
+        <button
+          type="button"
+          onClick={() => onOpenChange(false)}
+          aria-label="Indietro"
+          title="Indietro"
+          className="absolute right-10 top-2 z-10 flex size-8 items-center justify-center rounded-lg opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-1 focus-visible:ring-ring/50"
+        >
+          <ArrowLeft className="size-4" />
+        </button>
         <DialogHeader className="border-b border-border px-4 py-3">
-          <div className="flex items-start gap-3 pr-8">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => onOpenChange(false)}
-              aria-label="Torna al trade"
-              className="h-10 w-10 shrink-0 rounded-lg border border-transparent bg-transparent text-muted-foreground hover:border-border hover:bg-secondary/40 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring/50"
-            >
-              <ArrowLeft className="size-4" />
-            </Button>
-
+          <div className="flex items-start gap-3 pr-20">
             <div className="min-w-0">
               <DialogTitle className="font-sans tabular-nums text-lg">Trade Recap</DialogTitle>
               <DialogDescription>
@@ -191,16 +193,16 @@ export function TradeShareDialog({
             className="gap-2 border-border bg-background/50 text-foreground hover:border-highlight/40 hover:bg-secondary/70"
           >
             <Clipboard className="size-4" />
-            {isCopying ? 'Copia...' : 'Copy to Clipboard'}
+            {isCopying ? 'Copia...' : 'Copia negli appunti'}
           </Button>
           <Button
             type="button"
             onClick={handleDownload}
             disabled={!trade || isExporting || isCopying}
-            className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+            className="gap-2 bg-profit text-background hover:bg-profit/90"
           >
             <Download className="size-4" />
-            {isExporting ? 'Salvataggio...' : 'Save as Image'}
+            {isExporting ? 'Salvataggio...' : 'Salva come immagine'}
           </Button>
         </DialogFooter>
       </DialogContent>

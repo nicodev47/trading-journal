@@ -1,5 +1,6 @@
 'use client';
 
+import { mergeReviews } from '@/lib/journal-review';
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import {
@@ -919,6 +920,10 @@ const mergeJournalState = (
       ...currentState.tagColors,
     },
     weeklyPlans: mergedWeeklyPlans,
+    // Notes and drawings from a reviewer join the ones already there, trade by trade.
+    ...(currentState.reviews || importedState.reviews
+      ? { reviews: mergeReviews(currentState.reviews, importedState.reviews) }
+      : {}),
     settings: currentState.settings,
   };
 };
@@ -1256,6 +1261,7 @@ export function useTrades(workspace: JournalWorkspace = 'personal') {
     customTags: state.customTags,
     tagColors: state.tagColors,
     weeklyPlans: state.weeklyPlans,
+    reviews: state.reviews,
     settings: state.settings,
     isLoaded,
     addTrade,

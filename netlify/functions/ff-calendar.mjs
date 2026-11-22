@@ -2,6 +2,7 @@
 // has no CORS headers and is rate limited, so it is fetched server-side and
 // cached on Netlify's edge (shared by every visitor).
 const FEED_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
+const NEXT_FEED_URL = 'https://nfs.faireconomy.media/ff_calendar_nextweek.json';
 
 const json = (body, status, headers = {}) =>
   new Response(body, {
@@ -9,9 +10,11 @@ const json = (body, status, headers = {}) =>
     headers: { 'content-type': 'application/json; charset=utf-8', ...headers },
   });
 
-export default async function handler() {
+export default async function handler(request) {
+  const next = new URL(request?.url ?? 'http://localhost/').searchParams.get('week') === 'next';
+
   try {
-    const upstream = await fetch(FEED_URL, {
+    const upstream = await fetch(next ? NEXT_FEED_URL : FEED_URL, {
       headers: { 'user-agent': 'EclipseJournal/1.0 (+https://github.com/nicodev47/trading-journal)' },
     });
 

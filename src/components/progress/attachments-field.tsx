@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, ExternalLink, Pencil, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,10 +12,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { getPreviewImageUrl } from '@/lib/image-upload';
+import { getPreviewImageUrl, normalizeLink } from '@/lib/image-upload';
+import { toast } from 'sonner';
 import { isLocalImage, openJournalImage } from '@/lib/image-store';
 import { JournalImage } from '@/components/trading-journal/journal-image';
 import { AddAttachmentButton } from '@/components/trading-journal/add-attachment-button';
+import { pasteImages } from '@/components/trading-journal/paste-images';
+import { ImageReviewOverlay } from '@/components/review/image-review-overlay';
+import { ImageAnnotateButton } from '@/components/review/image-annotate-button';
 import type { ScreenshotData } from '@/lib/types/trade';
 
 interface AttachmentsFieldProps {
@@ -23,22 +27,31 @@ interface AttachmentsFieldProps {
   onChange: (value: ScreenshotData[]) => void;
   /** Shows the files without any way to add, rename or remove them. */
   readOnly?: boolean;
+  /** Ctrl+V adds the image here; with several fields on screen only one listens. */
+  listenPaste?: boolean;
+  /** Where a reviewer's drawings on these images are kept (shown only in a review). */
+  reviewKey?: string;
 }
 
 /**
  * Links to charts and images, added the same way as in the trade editor:
  * a name, the link and "Aggiungi"; each file can be renamed or removed.
  */
-export function AttachmentsField({ value, onChange, readOnly = false }: AttachmentsFieldProps) {
+export function AttachmentsField({ value, onChange, readOnly = false, listenPaste = true, reviewKey }: AttachmentsFieldProps) {
   const [name, setName] = useState('');
   const [link, setLink] = useState('');
   const [editing, setEditing] = useState<{ index: number; name: string } | null>(null);
   const [toDelete, setToDelete] = useState<number | null>(null);
 
   const addLink = () => {
-    const url = link.trim();
+    if (!link.trim()) return;
 
-    if (!url) return;
+    const url = normalizeLink(link);
+
+    if (!url) {
+      toast.error('Questo non è un link valido: incolla l’indirizzo, oppure lascia il campo vuoto e premi Aggiungi per caricare un’immagine');
+      return;
+    }
 
     onChange([...value, { url, name: name.trim() }]);
     setName('');
@@ -63,6 +76,21 @@ export function AttachmentsField({ value, onChange, readOnly = false }: Attachme
 
     setToDelete(null);
   };
+
+  // The window does not keep the keyboard focus, so Ctrl+V is listened to on the whole page.
+  useEffect(() => {
+    if (readOnly || !listenPaste) return;
+
+    const onPaste = (event: ClipboardEvent) =>
+      pasteImages(event, name, saved => {
+        onChange([...value, ...saved]);
+        setName('');
+      });
+
+    document.addEventListener('paste', onPaste);
+
+    return () => document.removeEventListener('paste', onPaste);
+  });
 
   return (
     <div className="flex flex-col gap-3">
@@ -102,6 +130,8 @@ export function AttachmentsField({ value, onChange, readOnly = false }: Attachme
                       {item.name || 'Link'}
                     </span>
                   )}
+
+                  {reviewKey && <ImageAnnotateButton tradeId={reviewKey} imageUrl={item.url} className="ml-auto shrink-0 gap-1.5 rounded-lg border-[#6cb6ff]/60 bg-[#0a84ff]/85 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0a84ff]" />}
 
                   {!readOnly && (
                     <div className="flex shrink-0 items-center gap-1">
@@ -164,6 +194,7 @@ export function AttachmentsField({ value, onChange, readOnly = false }: Attachme
                       (event.target as HTMLImageElement).style.display = 'none';
                     }}
                   />
+                  {reviewKey && <ImageReviewOverlay tradeId={reviewKey} imageUrl={item.url} />}
                 </div>
 
                 <div className="flex items-center justify-end text-xs">
@@ -195,7 +226,7 @@ export function AttachmentsField({ value, onChange, readOnly = false }: Attachme
               type="text"
               value={name}
               onChange={event => setName(event.target.value)}
-              placeholder="Nome del file (es. 15m)"
+              placeholder="Inserisci il timeframe"
               className="h-8 border-border/70 bg-background/60 text-sm"
             />
             <Input
@@ -203,7 +234,7 @@ export function AttachmentsField({ value, onChange, readOnly = false }: Attachme
               value={link}
               onChange={event => setLink(event.target.value)}
               onKeyDown={event => event.key === 'Enter' && addLink()}
-              placeholder="Link di TradingView"
+              placeholder="Inserisci l’immagine / link dell’analisi di TradingView"
               className="h-8 border-border/70 bg-background/60 text-sm"
             />
             <AddAttachmentButton
@@ -218,7 +249,7 @@ export function AttachmentsField({ value, onChange, readOnly = false }: Attachme
           </div>
 
           <p className="text-[11px] text-muted-foreground">
-            Dai un nome al file e incolla il link di TradingView, poi premi “Aggiungi”. Senza link, “Aggiungi” apre i file del tuo PC
+            Incolla il link di TradingView e premi “Aggiungi”. Senza link, “Aggiungi” apre i file del tuo PC.
           </p>
         </div>
       )}
@@ -233,7 +264,7 @@ export function AttachmentsField({ value, onChange, readOnly = false }: Attachme
             <Button type="button" variant="outline" onClick={() => setToDelete(null)}>
               Annulla
             </Button>
-            <Button type="button" className="bg-loss text-white hover:bg-loss/90" onClick={confirmDelete}>
+            <Button type="button" autoFocus className="bg-loss text-white hover:bg-loss/90" onClick={confirmDelete}>
               Elimina immagine
             </Button>
           </DialogFooter>

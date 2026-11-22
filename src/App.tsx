@@ -1,3 +1,4 @@
+import { AuthorReviewProvider } from '@/contexts/review-context';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { TradingCalendar } from '@/components/trading-journal/trading-calendar';
 import { StatsGrid } from '@/components/trading-journal/stats-grid';
@@ -46,7 +47,7 @@ import { NewsPage } from '@/components/news/news-page';
 import { ProgressTrackerPage } from '@/components/progress/progress-tracker-page';
 import { StrategiesPage } from '@/components/trading-journal/strategies-page';
 import { readProgressJournal, useProgressJournal } from '@/hooks/use-progress-journal';
-import { ImportPreview } from '@/components/trading-journal/import-preview';
+import { ImportPreview, previewLeaveGuard } from '@/components/trading-journal/import-preview';
 import { downloadJournalArchive } from '@/lib/journal-download';
 import { createFullBackupExportData, extractSenderProfile, parseJournalExport } from '@/lib/journal-export';
 import {
@@ -71,7 +72,7 @@ import {
 } from '@/lib/journal-export';
 
 const UPDATE_BANNER_KEY =
-  'dismissedUpdateBanner_eclipsejournal_v12_images';
+  'dismissedUpdateBanner_eclipsejournal_v13';
 const BACKTEST_STORAGE_KEY = 'eclipse-trading-journal-data-backtest';
 
 type TradeGroupDialogState = {
@@ -200,7 +201,7 @@ const getBacktestHasTrades = () => {
 };
 
 function AppContent() {
- const { streamerMode } = useStreamerMode();
+ const { streamerMode, showReviews } = useStreamerMode();
  const { preferences, justCompletedOnboarding, updatePreferences } = usePreferences();
  const {
    workspaces,
@@ -300,6 +301,7 @@ const tutorialDemoDateKey = getTutorialDemoDateKey();
     getWorkspaceData,
     clearWorkspaceData,
     getTradesByDate,
+    reviews: journalReviews,
   } = useTrades(activeWorkspace);
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -577,6 +579,22 @@ const tutorialDemoDateKey = getTutorialDemoDateKey();
   const getWorkspaceExportData = useCallback((workspace: JournalWorkspace) => {
     return createWorkspaceExportData(workspace, getWorkspaceData(workspace), new Date(), undefined, getProgressFor(workspace), exportProfile);
   }, [getWorkspaceData, progress.dailyAnalyses, progress.missedTrades, activeWorkspace, preferences]);
+
+  // Opening the address with ?vista=me shows the open journal in Preview (review mode), to try it on your own data.
+  const openedOwnViewRef = useRef(false);
+
+  useEffect(() => {
+    if (!isLoaded || openedOwnViewRef.current) return;
+
+    if (new URLSearchParams(window.location.search).get('vista') !== 'me') return;
+
+    openedOwnViewRef.current = true;
+    window.history.replaceState(null, '', window.location.pathname);
+    setImportPreview({
+      data: getWorkspaceExportData(activeWorkspace),
+      fileName: 'Il mio journal · modalità revisione',
+    });
+  }, [isLoaded, activeWorkspace, getWorkspaceExportData]);
 
   // Used by the backup reminder: downloads the open journal as a ZIP file (data + images).
   exportCurrentJournalRef.current = () => {
@@ -1012,10 +1030,10 @@ const tutorialDemoDateKey = getTutorialDemoDateKey();
             <div className="hidden sm:block" aria-hidden="true" />
             <div className="min-w-0 text-center">
               <p className="font-sans text-xs font-semibold text-foreground sm:text-sm">
-                EclipseJournal v1.2 è disponibile!
+                EclipseJournal v1.3 è disponibile!
               </p>
               <p className="font-sans text-[11px] text-muted-foreground">
-                Immagini caricate direttamente dal PC ed export in ZIP con tutte le immagini incluse.
+                Revisione più comoda, onboarding guidato, bank holiday aggiornati ogni settimana e Progress Tracker per anno.
               </p>
             </div>
             <div className="flex items-center justify-center gap-1.5 sm:justify-start">
@@ -1040,7 +1058,8 @@ const tutorialDemoDateKey = getTutorialDemoDateKey();
   ) : null;
 
   return (
-    <>
+    // "Visualizza annotazioni" off: no notes and no drawings anywhere, the images look as they were sent.
+    <AuthorReviewProvider reviews={showReviews ? journalReviews : undefined}>
       <AppShell
         banner={bannerNode}
         activeView={activeView}
@@ -1049,15 +1068,20 @@ const tutorialDemoDateKey = getTutorialDemoDateKey();
         showPreviewWorkspace={showPreviewWorkspace}
         maxCustomWorkspaces={maxCustomWorkspaces}
         onWorkspaceChange={(workspace) => {
-          setImportPreview(null);
-          handleWorkspaceChange(workspace);
+          const leave = () => {
+            setImportPreview(null);
+            handleWorkspaceChange(workspace);
+          };
+
+          if (importPreview && previewLeaveGuard.current) previewLeaveGuard.current(leave);
+          else leave();
         }}
         previewLabel={
           importPreview
             ? extractSenderProfile(importPreview.data)?.name || importPreview.fileName
             : undefined
         }
-        onExitPreview={() => setImportPreview(null)}
+        onExitPreview={() => (previewLeaveGuard.current ? previewLeaveGuard.current(() => setImportPreview(null)) : setImportPreview(null))}
         legacyPreviewWorkspaceIds={workspaces
           .filter(
             workspace =>
@@ -1437,10 +1461,10 @@ const tutorialDemoDateKey = getTutorialDemoDateKey();
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                   <div>
                     <h3 className="font-sans text-sm font-semibold text-foreground">
-                      EclipseJournal v1.2 — Immagini ed export in ZIP
+                      EclipseJournal v1.3 — Novità
                     </h3>
                     <p className="mt-1 font-sans text-xs leading-relaxed text-muted-foreground">
-                      Scopri come caricare le immagini direttamente dal PC e il nuovo export in ZIP, con tutte le immagini incluse.
+                      Scopri le novità di questa versione: revisione dei journal, onboarding, bank holiday e Progress Tracker per anno.
                     </p>
                   </div>
                   <button
@@ -1483,7 +1507,7 @@ const tutorialDemoDateKey = getTutorialDemoDateKey();
                   bullets: [
                     'Inserisci P&L, simbolo, direzione, orario e setup: orario e direzione restano vuoti se non li compili.',
                     'Aggiungi note per ricordare cosa è successo nel trade.',
-                    'Salva link di TradingView per i grafici, oppure premi Aggiungi senza link e scegli l’immagine dal tuo PC.',
+                    'Salva link di TradingView per i grafici, oppure premi Aggiungi senza link e scegli l’immagine dal tuo PC, o incolla uno screenshot con Ctrl+V.',
                     'Usa la stella per segnare i trade più importanti.',
                   ],
                 },
@@ -1563,6 +1587,18 @@ const tutorialDemoDateKey = getTutorialDemoDateKey();
                     'Analizza setup, direzione, performance e distribuzione.',
                     'Tag Analytics ed Emotion Analytics mostrano trade, P&L e winrate di ogni tag e di ogni emozione.',
                     'Usa Execution Map e le statistiche per leggere meglio il journal.',
+                  ],
+                },
+                {
+                  icon: '💬',
+                  title: 'Revisione dei journal',
+                  description: 'Commenta il journal di un altro trader e rimanda il file all’autore.',
+                  bullets: [
+                    'Apri il file in Preview: nella finestra di un giorno, sotto i trade, scrivi le note e annota le immagini con matita, freccia, riquadro, testo e numeri.',
+                    'Il tuo lavoro si salva da solo nel browser mentre la Preview è aperta.',
+                    'Premi Esporta nella Preview: il file contiene il journal e le tue note e annotazioni. Mandalo all’autore.',
+                    'L’autore lo importa: i trade commentati hanno un segno nel calendario, l’etichetta “Con note” nel Trade log (con filtro) e un avviso all’import.',
+                    'Le annotazioni sono disegni sopra l’immagine: l’originale non viene mai modificato.',
                   ],
                 },
                 {
@@ -1668,7 +1704,7 @@ const tutorialDemoDateKey = getTutorialDemoDateKey();
       />
 
       <Toaster />
-    </>
+    </AuthorReviewProvider>
   );
 }
 

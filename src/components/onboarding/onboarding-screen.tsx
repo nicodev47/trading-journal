@@ -39,7 +39,15 @@ export function OnboardingScreen() {
   const [draft, setDraft] = useState<JournalPreferences>(EMPTY_PREFERENCES);
 
   const isLast = step === STEPS.length - 1;
-  const canContinue = step !== 1 || draft.assets.length > 0;
+  // The name, at least one asset and at least one setup are required; the sessions can be left empty.
+  const canContinue =
+    step === 0
+      ? Boolean(draft.name.trim())
+      : step === 1
+        ? draft.assets.length > 0
+        : step === 2
+          ? draft.setups.length > 0
+          : true;
   const patch = (value: Partial<JournalPreferences>) =>
     setDraft(current => ({ ...current, ...value }));
 
@@ -125,6 +133,7 @@ export function OnboardingScreen() {
                 {step === 0 && (
                   <ProfileFields
                     autoFocus
+                    required
                     fallbackInitials="MR"
                     hint="Il nome/username che inserisci verrà utilizzato all'interno del tuo profilo da trader."
                     name={draft.name}
@@ -137,13 +146,14 @@ export function OnboardingScreen() {
                 )}
                 {step === 2 && (
                   <SetupInput
-                    enterToAdd={false}
+                    // Enter with a name typed adds it (like +); with the field empty it goes to the next step.
+                    placeholder="Scrivi un setup e premi + per aggiungerlo"
                     value={draft.setups}
                     onChange={setups => patch({ setups })}
                   />
                 )}
                 {step === 3 && (
-                  <WindowsEditor value={draft.windows} onChange={windows => patch({ windows })} />
+                  <WindowsEditor prefillFirst value={draft.windows} onChange={windows => patch({ windows })} />
                 )}
               </div>
           </>
@@ -168,11 +178,17 @@ export function OnboardingScreen() {
               {isLast ? <Check className="size-4" /> : <ArrowRight className="size-4" />}
             </Button>
           </div>
-          {step === 1 && !canContinue && (
-            <p className="mt-3 text-right text-xs text-muted-foreground">
-              Scegli almeno un asset per continuare.
-            </p>
-          )}
+          {/* Always takes its line, only hidden: the buttons never move when the hint comes or goes. */}
+          <p
+            aria-hidden={canContinue}
+            className={`mt-3 min-h-4 text-right text-xs leading-4 text-muted-foreground ${canContinue ? 'invisible' : ''}`}
+          >
+            {step === 0
+              ? 'Inserisci il tuo nome/username per continuare.'
+              : step === 2
+                ? 'Aggiungi almeno un setup per continuare.'
+                : 'Scegli almeno un asset per continuare.'}
+          </p>
         </div>
       </div>
 

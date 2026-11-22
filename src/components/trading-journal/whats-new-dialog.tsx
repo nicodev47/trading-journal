@@ -14,10 +14,49 @@ interface WhatsNewDialogProps {
 
 const updates = [
   {
+    icon: "🧭",
+    title: "Onboarding guidato",
+    description:
+      "Nome, almeno un asset e almeno un setup sono richiesti per continuare. Le finestre operative partono già compilate con Apertura NY (15:30–16:10), modificabili come il resto.",
+  },
+  {
+    icon: "📝",
+    title: "Nota unica del revisore",
+    description:
+      "Ogni trade ha una sola nota, scritta come le note del trade. In revisione il pulsante Annota sta sopra l'immagine, e con Shift le linee e le frecce si raddrizzano.",
+  },
+  {
+    icon: "👁️",
+    title: "Visualizza annotazioni",
+    description:
+      "Nel profilo puoi nascondere note e disegni ricevuti: le immagini tornano pulite. Non si perde nulla, riaccendendo ricompaiono tutti.",
+  },
+  {
+    icon: "📅",
+    title: "Bank holiday sempre aggiornati",
+    description:
+      "Il calendario controlla ogni settimana le festività bancarie USA, a partire dal weekend, così la settimana dopo è già pronta.",
+  },
+  {
+    icon: "🔥",
+    title: "Progress Tracker per anno",
+    description:
+      "Calendario e mappa della costanza seguono l'anno che stai guardando, e le serie si calcolano sull'anno. Con una serie attuale oltre i 14 giorni compare il 🔥.",
+  },
+];
+
+const previousVersionUpdates = [
+  {
+    icon: "💬",
+    title: "Revisione dei journal",
+    description:
+      "Quando apri un journal in Preview puoi scrivere note sui trade e annotare le immagini (matita, freccia, riquadro, testo e numeri). Esporta e rimanda il file all'autore: importandolo, i trade commentati risultano evidenziati nel calendario e nel Trade log (filtro “Con note”), con note e annotazioni da rileggere.",
+  },
+  {
     icon: "🖼️",
     title: "Immagini direttamente nel journal",
     description:
-      "Nei trade e nel Progress Tracker, premi Aggiungi senza link e scegli le immagini dal tuo PC (anche più di una insieme). Restano a piena risoluzione, ottimizzate per pesare poco, e non ci sono limiti di numero o di dimensione. Cliccando sull'immagine si apre.",
+      "Nei trade e nel Progress Tracker, premi Aggiungi senza link e scegli le immagini dal tuo PC (anche più di una insieme). Restano a piena risoluzione, ottimizzate per pesare poco, e non ci sono limiti di numero o di dimensione. Puoi anche incollare uno screenshot con Ctrl+V. Cliccando sull'immagine si apre.",
   },
   {
     icon: "🗜️",
@@ -84,10 +123,10 @@ export function WhatsNewDialog({ open, onOpenChange }: WhatsNewDialogProps) {
           <div className="flex items-start justify-between gap-4">
             <div>
               <DialogTitle className="text-lg text-foreground sm:text-xl">
-                🚀 EclipseJournal v1.2
+                🚀 EclipseJournal v1.3
               </DialogTitle>
               <DialogDescription className="mt-1 text-sm text-muted-foreground">
-                Versione: v1.2
+                Versione: v1.3
               </DialogDescription>
             </div>
             <button
@@ -125,10 +164,10 @@ export function WhatsNewDialog({ open, onOpenChange }: WhatsNewDialogProps) {
           </div>
 
           <h2 className="mb-4 mt-6 font-sans tabular-nums text-xs font-semibold tracking-normal text-blue-200">
-            🚀 Dalla v1.1
+            🚀 Versioni precedenti
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            {previousUpdates.map((update) => (
+            {[...previousVersionUpdates, ...previousUpdates].map((update) => (
               <article
                 key={update.title}
                 className="rounded-lg border border-border/70 bg-background/45 p-4 transition-colors hover:border-highlight/35 hover:bg-primary/[0.03]"

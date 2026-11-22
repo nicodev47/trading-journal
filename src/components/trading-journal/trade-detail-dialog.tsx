@@ -1,5 +1,6 @@
 'use client';
 
+import { CloseAllProvider } from '@/contexts/close-all-context';
 import { getEmotion } from '@/lib/trade-emotions';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ExternalLink, Star } from 'lucide-react';
@@ -7,6 +8,8 @@ import { getDriveFileId, getPreviewImageUrl } from '@/lib/image-upload';
 import { isLocalImage, openJournalImage } from '@/lib/image-store';
 import { isAssetUrl } from '@/lib/journal-archive';
 import { JournalImage } from './journal-image';
+import { ImageAnnotateButton } from '@/components/review/image-annotate-button';
+import { ReviewNotes } from '@/components/review/review-notes';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -192,9 +195,12 @@ export function DetailCard({
 export function AttachmentItem({
   screenshot,
   index,
+  reviewTradeId,
 }: {
   screenshot: ScreenshotData;
   index: number;
+  /** The trade this image belongs to: lets a reviewer annotate it (and the author see the annotations). */
+  reviewTradeId?: string;
 }) {
   const [previewFailed, setPreviewFailed] = useState(false);
   const showPreview = canPreviewImage(screenshot.url) && !previewFailed;
@@ -233,20 +239,23 @@ export function AttachmentItem({
     <div className="overflow-hidden rounded-lg border border-border bg-card/70">
       <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2">
         <span className="truncate text-xs text-foreground">{name}</span>
-        <a
-          href={screenshot.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(event) => {
-            if (isLocalImage(screenshot.url)) {
-              event.preventDefault();
-              void openJournalImage(screenshot.url);
-            }
-          }}
-          className="inline-flex shrink-0 items-center gap-1 text-xs text-foreground hover:underline"
-        >
-          Apri <ExternalLink className="size-3" />
-        </a>
+        <div className="flex shrink-0 items-center gap-3">
+          {reviewTradeId && <ImageAnnotateButton tradeId={reviewTradeId} imageUrl={screenshot.url} />}
+          <a
+            href={screenshot.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(event) => {
+              if (isLocalImage(screenshot.url)) {
+                event.preventDefault();
+                void openJournalImage(screenshot.url);
+              }
+            }}
+            className="inline-flex shrink-0 items-center gap-1 text-xs text-foreground hover:underline"
+          >
+            Apri <ExternalLink className="size-3" />
+          </a>
+        </div>
       </div>
       <JournalImage
         url={screenshot.url}
@@ -308,22 +317,23 @@ export function TradeDetailDialog({
   };
 
   return (
+    <CloseAllProvider onClose={handleClose}>
     <Dialog open onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1.75rem)] max-w-4xl flex-col gap-0 overflow-hidden border-border bg-card p-0 sm:max-h-[88vh] sm:w-[94vw]">
-        <DialogHeader className="border-b border-border px-4 py-3.5 pr-12 text-left sm:px-6 sm:py-4">
+        {showBackButton && (
+          // Next to the X: the X closes everything, the arrow goes back one step.
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label="Indietro"
+            title="Indietro"
+            className="absolute right-10 top-2 z-10 flex size-8 items-center justify-center rounded-lg opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-1 focus-visible:ring-ring/50"
+          >
+            <ArrowLeft className="size-4" />
+          </button>
+        )}
+        <DialogHeader className={cn('border-b border-border px-4 py-3.5 text-left sm:px-6 sm:py-4', showBackButton ? 'pr-24' : 'pr-12')}>
           <div className="flex flex-wrap items-center gap-2">
-            {showBackButton && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-10 w-10 rounded-lg border border-border bg-background/60 text-muted-foreground hover:border-border hover:bg-secondary/70 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring/50"
-                onClick={handleBack}
-                aria-label="Torna alla lista trade"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-            )}
             <DialogTitle className="font-sans tabular-nums text-base font-semibold tracking-wide">
               Dettaglio trade
             </DialogTitle>
@@ -440,6 +450,7 @@ export function TradeDetailDialog({
                     key={`${screenshot.url}-${index}`}
                     screenshot={screenshot}
                     index={index}
+                    reviewTradeId={trade.id}
                   />
                 ))}
               </div>
@@ -447,6 +458,9 @@ export function TradeDetailDialog({
               <span className="text-muted-foreground">—</span>
             )}
           </DetailCard>
+
+          {/* The comments of a reviewer come last, after everything the trade says and shows. */}
+          <ReviewNotes tradeId={trade.id} className="mt-3" />
         </div>
 
         <DialogFooter className="border-t border-border px-4 py-3.5 sm:px-6 sm:py-4 max-sm:[&_button]:w-full">
@@ -471,5 +485,6 @@ export function TradeDetailDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    </CloseAllProvider>
   );
 }

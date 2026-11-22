@@ -11,7 +11,8 @@ export default defineConfig({
       '/api/ff-calendar': {
         target: 'https://nfs.faireconomy.media',
         changeOrigin: true,
-        rewrite: () => '/ff_calendar_thisweek.json',
+        rewrite: path =>
+          path.includes('week=next') ? '/ff_calendar_nextweek.json' : '/ff_calendar_thisweek.json',
       },
     },
   },

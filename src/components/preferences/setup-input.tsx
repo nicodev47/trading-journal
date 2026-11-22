@@ -9,9 +9,10 @@ interface SetupInputProps {
   onChange: (setups: string[]) => void;
   /** When false, Enter is left to the parent (e.g. onboarding goes to the next step). */
   enterToAdd?: boolean;
+  placeholder?: string;
 }
 
-export function SetupInput({ value, onChange, enterToAdd = true }: SetupInputProps) {
+export function SetupInput({ value, onChange, enterToAdd = true, placeholder }: SetupInputProps) {
   const [draft, setDraft] = useState('');
 
   const submit = () => {
@@ -34,7 +35,7 @@ export function SetupInput({ value, onChange, enterToAdd = true }: SetupInputPro
               submit();
             }
           }}
-          placeholder={enterToAdd ? 'Scrivi un setup e premi Invio' : 'Scrivi un setup e premi +'}
+          placeholder={placeholder ?? (enterToAdd ? 'Scrivi un setup e premi Invio' : 'Scrivi un setup e premi + per aggiungerlo')}
         />
         <Button type="button" variant="outline" size="icon" aria-label="Aggiungi setup" onClick={submit}>
           <Plus className="size-4" />

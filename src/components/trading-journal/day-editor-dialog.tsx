@@ -1,5 +1,6 @@
 'use client';
 
+import { CloseAllProvider } from '@/contexts/close-all-context';
 import {
   CUSTOM_EMOTION_PREFIX,
   TRADE_EMOTIONS,
@@ -45,10 +46,15 @@ import {
   type ScreenshotData,
 } from '@/lib/types/trade';
 import { generateId } from '@/lib/calculations';
-import { getPreviewImageUrl } from '@/lib/image-upload';
+import { getPreviewImageUrl, normalizeLink } from '@/lib/image-upload';
 import { isLocalImage, openJournalImage } from '@/lib/image-store';
 import { JournalImage } from './journal-image';
 import { AddAttachmentButton } from './add-attachment-button';
+import { getPastedImages, pasteImages } from './paste-images';
+import { PasteHint } from './paste-hint';
+import { DayReviewPanel } from '@/components/review/day-review-panel';
+import { ImageReviewOverlay } from '@/components/review/image-review-overlay';
+import { ImageAnnotateButton } from '@/components/review/image-annotate-button';
 import { toast } from 'sonner';
 import { useStreamerMode } from '@/contexts/streamer-mode-context';
 import { usePreferences } from '@/contexts/preferences-context';
@@ -603,9 +609,16 @@ export function DayEditorDialog({
 
   const addScreenshotToTrade = (tradeId: string) => {
     const input = screenshotInputs[tradeId];
-    const url = input?.url?.trim();
+    const typed = input?.url?.trim();
 
-    if (!url) return;
+    if (!typed) return;
+
+    const url = normalizeLink(typed);
+
+    if (!url) {
+      toast.error('Questo non è un link valido: incolla l’indirizzo dell’analisi, oppure lascia il campo vuoto e premi Aggiungi per caricare un’immagine');
+      return;
+    }
 
     const trade = tradeRows.find(r => r.id === tradeId);
     if (!trade) return;
@@ -618,6 +631,32 @@ export function DayEditorDialog({
     updateTradeRow(tradeId, 'screenshots', [...trade.screenshots, newScreenshot], 0);
     setScreenshotInputs(prev => ({ ...prev, [tradeId]: { url: '', name: '' } }));
   };
+
+  // Ctrl+V adds the image to the trade the user last clicked in (or the only one).
+  const activeRowIdRef = useRef<string | null>(null);
+
+  const handlePasteImage = (event: ClipboardEvent) => {
+    if (readOnly || getPastedImages(event).length === 0) return;
+
+    const targetId = activeRowIdRef.current ?? (tradeRows.length === 1 ? tradeRows[0].id : null);
+
+    if (!targetId || !tradeRows.some(row => row.id === targetId)) {
+      event.preventDefault();
+      toast.info('Clicca prima sul trade a cui aggiungere l’immagine, poi incolla');
+      return;
+    }
+
+    pasteImages(event, screenshotInputs[targetId]?.name || '', saved => addUploadedScreenshots(targetId, saved));
+  };
+
+  // The window does not keep the keyboard focus, so the paste is listened to on the whole page.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    document.addEventListener('paste', handlePasteImage);
+
+    return () => document.removeEventListener('paste', handlePasteImage);
+  });
 
   const addUploadedScreenshots = (tradeId: string, saved: ScreenshotData[]) => {
     const trade = tradeRows.find(r => r.id === tradeId);
@@ -771,6 +810,7 @@ export function DayEditorDialog({
   };
 
   return (
+    <CloseAllProvider onClose={() => handleDialogOpenChange(false)}>
     <Dialog open={isOpen} onOpenChange={handleDialogOpenChange}>
       <DialogContent
         className="max-h-[92dvh] w-[calc(100vw-1.25rem)] max-w-4xl gap-0 overflow-hidden bg-card p-0 sm:w-[92vw] sm:max-h-[86vh]"
@@ -801,6 +841,8 @@ export function DayEditorDialog({
             {tradeRows.map((row, rowIndex) => (
               <div
                 key={row.id}
+                onFocusCapture={() => (activeRowIdRef.current = row.id)}
+                onPointerDownCapture={() => (activeRowIdRef.current = row.id)}
                 className="flex min-w-0 flex-col gap-3 rounded-[14px] border border-border bg-secondary/15 p-3 sm:gap-3.5 sm:p-4"
               >
                 <div className="flex items-center justify-between">
@@ -817,13 +859,10 @@ export function DayEditorDialog({
                       className="h-10 gap-2 rounded-lg border border-[#6cb6ff]/55 bg-[#0a84ff]/15 px-3.5 font-sans text-sm font-medium text-foreground shadow-none transition-colors duration-150 hover:border-[#8cc7ff]/70 hover:bg-[#0a84ff]/25 hover:text-foreground hover:shadow-none dark:border-[#6cb6ff]/55 dark:bg-[#0a84ff]/15 dark:hover:border-[#8cc7ff]/70 dark:hover:bg-[#0a84ff]/25 dark:hover:text-foreground"
                       onClick={() => setSelectedShareTrade(getTradeFromRow(row))}
                     >
-                      <span
-                        className="block shrink-0 text-base leading-none"
-                        aria-hidden="true"
-                      >
+                      <span className="text-base leading-none" aria-hidden="true">
                         📷
                       </span>
-                      Share
+                      Condividi
                     </Button>
                     )}
 
@@ -834,7 +873,8 @@ export function DayEditorDialog({
                       className={cn(
                         'size-7 rounded-lg text-muted-foreground hover:bg-secondary/70 hover:text-foreground focus-visible:ring-1 focus-visible:ring-yellow-400/70',
                         row.isFavorite &&
-                          'text-yellow-400 hover:text-yellow-300'
+                          'text-yellow-400 hover:text-yellow-300',
+                        readOnly && !row.isFavorite && 'hidden'
                       )}
                       onClick={() =>
                         updateTradeRow(row.id, 'isFavorite', !row.isFavorite, 0)
@@ -875,7 +915,13 @@ export function DayEditorDialog({
                     Dettagli trade
                   </p>
 
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-[150px_120px_130px_120px_minmax(220px,1fr)]">
+                  <div
+                    aria-disabled={readOnly || undefined}
+                    className={cn(
+                      'grid grid-cols-1 gap-3 md:grid-cols-[150px_120px_130px_120px_minmax(220px,1fr)]',
+                      readOnly && 'pointer-events-none select-none caret-transparent [&_svg]:hidden [&_input]:cursor-default'
+                    )}
+                  >
                   <div className="flex flex-col gap-1.5">
                     <Label className="text-xs font-medium tracking-normalr text-muted-foreground">
                       P&L
@@ -886,7 +932,9 @@ export function DayEditorDialog({
                         type="text"
                         inputMode="decimal"
                         value={streamerMode ? '******' : row.pnl}
-                        readOnly={streamerMode}
+                        readOnly={streamerMode || readOnly}
+                        disabled={readOnly}
+                        tabIndex={readOnly ? -1 : undefined}
                         onChange={e =>
                           updateTradeRow(
                             row.id,
@@ -917,6 +965,7 @@ export function DayEditorDialog({
                     </Label>
 
                     <Select
+                      disabled={readOnly}
                       value={row.symbol}
                       onValueChange={v => updateTradeRow(row.id, 'symbol', v, 0)}
                     >
@@ -943,6 +992,7 @@ export function DayEditorDialog({
                     </Label>
 
                     <Select
+                      disabled={readOnly}
                       value={row.direction}
                       onValueChange={v => updateTradeRow(row.id, 'direction', v, 0)}
                     >
@@ -968,8 +1018,16 @@ export function DayEditorDialog({
                       <Input
                         type="text"
                         inputMode="numeric"
+                        readOnly={readOnly}
+                        disabled={readOnly}
+                        tabIndex={readOnly ? -1 : undefined}
                         value={timeDrafts[row.id] ?? row.time}
                         onFocus={(event) => {
+                          if (readOnly) {
+                            event.currentTarget.blur();
+                            return;
+                          }
+
                           if ((timeDrafts[row.id] ?? row.time) === '00:00') {
                             const input = event.currentTarget;
 
@@ -1035,6 +1093,7 @@ export function DayEditorDialog({
                     </Label>
 
                     <Select
+                      disabled={readOnly}
                       value={row.setup}
                       onValueChange={value =>
                         updateTradeRow(row.id, 'setup', value, 0)
@@ -1110,7 +1169,9 @@ export function DayEditorDialog({
                                 </span>
                               )}
 
-                              <div className="flex shrink-0 items-center gap-1">
+                              <ImageAnnotateButton tradeId={row.id} imageUrl={screenshot.url} className="ml-auto shrink-0 gap-1.5 rounded-lg border-[#6cb6ff]/60 bg-[#0a84ff]/85 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0a84ff]" />
+
+                              <div className={cn('flex shrink-0 items-center gap-1', readOnly && 'hidden')}>
                                 {isEditingName ? (
                                   <>
                                     <button
@@ -1183,10 +1244,11 @@ export function DayEditorDialog({
                                   (e.target as HTMLImageElement).style.display = 'none';
                                 }}
                               />
+                              <ImageReviewOverlay tradeId={row.id} imageUrl={screenshot.url} />
                             </div>
                             )}
 
-                            <div className="flex items-center justify-end text-xs">
+                            <div className="flex items-center justify-end gap-3 text-xs">
                               <a
                                 href={screenshot.url}
                                 target="_blank"
@@ -1208,7 +1270,8 @@ export function DayEditorDialog({
                     </div>
                   )}
 
-                  <div className="flex flex-col gap-2">
+                  <div className={cn('flex flex-col gap-2', readOnly && 'hidden')}>
+                    {rowIndex === 0 && !isTutorialMode && !readOnly && <PasteHint />}
                     <div className="grid grid-cols-1 gap-2 md:grid-cols-[180px_1fr_auto]">
                       <Input
                         type="text"
@@ -1240,7 +1303,7 @@ export function DayEditorDialog({
                             },
                           }))
                         }
-                        placeholder="Inserisci il link di TradingView"
+                        placeholder="Inserisci l’immagine / link dell’analisi di TradingView"
                         className="h-8 border-border/70 bg-background/60 text-sm"
                         onKeyDown={e => e.key === 'Enter' && addScreenshotToTrade(row.id)}
                       />
@@ -1254,41 +1317,12 @@ export function DayEditorDialog({
                     </div>
 
                     <p className="text-[11px] text-muted-foreground">
-                      Incolla il link di TradingView e premi “Aggiungi”. Senza link, “Aggiungi” apre i file del tuo PC
+                      Incolla il link di TradingView e premi “Aggiungi”. Senza link, “Aggiungi” apre i file del tuo PC.
                     </p>
-
-                    {showAnalysisPreview && screenshotInputs[row.id]?.url?.trim() && (
-                      <div className="overflow-hidden rounded-lg border border-border bg-background">
-                        <div className="px-3 py-2 text-xs text-muted-foreground">
-                          Anteprima
-                        </div>
-
-                        <img
-                          src={getTradingViewImageUrl(screenshotInputs[row.id].url.trim())}
-                          alt="Anteprima screenshot"
-                          className="max-h-[260px] w-full object-contain"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).style.display = 'none';
-                          }}
-                        />
-
-                        <div className="flex items-center justify-between border-t border-border px-3 py-2 text-xs text-muted-foreground">
-                          <span>Link TradingView convertito in URL immagine diretto.</span>
-
-                          <button
-                            type="button"
-                          
-                            className="flex items-center gap-1 text-foreground hover:text-highlight"
-                          >
-                            Apri <ExternalLink className="size-3" />
-                          </button>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 </div>
 
-                <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border/70 bg-background/30 p-3 sm:p-3.5">
+                <div className={cn('flex min-w-0 flex-col gap-2.5 rounded-lg border border-border/70 bg-background/30 p-3 sm:p-3.5')}>
                   <Label className="text-[11px] font-medium tracking-normal text-muted-foreground">
                     TAGS
                   </Label>
@@ -1296,6 +1330,7 @@ export function DayEditorDialog({
                   <div className="flex flex-wrap gap-2">
                     {availablePresetTags.map((tag) => {
                       const isSelected = row.tags.includes(tag.value);
+
                       const tagColor = getTagColor(tag.value, tagColors);
                       const tagManagementKey = `${row.id}:${tag.value}`;
                       const isManaged = managedTagKey === tagManagementKey;
@@ -1319,6 +1354,8 @@ export function DayEditorDialog({
                             }}
                             className={cn(
                               'w-full rounded-lg border px-2.5 py-1.5 text-left font-sans tabular-nums text-[13px] leading-4 transition-colors',
+                              // Read-only: tags and emotions are only to look at, so they do not react to the mouse.
+                              readOnly && 'pointer-events-none',
                               isManaged && 'ring-1 ring-white/35',
                               !shouldShowTagColor &&
                                 'border-border bg-background/80 text-muted-foreground hover:bg-secondary hover:text-foreground'
@@ -1358,6 +1395,7 @@ export function DayEditorDialog({
 
                     {customTags.map((tag) => {
                       const isSelected = row.tags.includes(tag);
+
                       const tagColor = getTagColor(tag, tagColors);
                       const tagManagementKey = `${row.id}:${tag}`;
                       const isManaged = managedTagKey === tagManagementKey;
@@ -1381,6 +1419,8 @@ export function DayEditorDialog({
                             }}
                             className={cn(
                               'w-full rounded-lg border px-2.5 py-1.5 text-left font-sans tabular-nums text-[13px] leading-4 transition-colors',
+                              // Read-only: tags and emotions are only to look at, so they do not react to the mouse.
+                              readOnly && 'pointer-events-none',
                               isManaged && 'ring-1 ring-white/35',
                               !shouldShowTagColor &&
                                 'border-border bg-background/80 text-muted-foreground hover:bg-secondary hover:text-foreground'
@@ -1416,7 +1456,7 @@ export function DayEditorDialog({
                     })}
                   </div>
 
-                  <div className="grid grid-cols-1 items-center gap-2 rounded-lg border border-border/70 bg-background/35 p-2 min-[430px]:grid-cols-[minmax(0,1fr)_auto_auto]">
+                  <div className={cn('grid grid-cols-1 items-center gap-2 rounded-lg border border-border/70 bg-background/35 p-2 min-[430px]:grid-cols-[minmax(0,1fr)_auto_auto]', readOnly && 'hidden')}>
                     <Input
                       value={customTagInputs[row.id] ?? ''}
                       onChange={(event) =>
@@ -1557,7 +1597,7 @@ export function DayEditorDialog({
                   </div>
                 </div>
 
-                <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border/70 bg-background/30 p-3 sm:p-3.5">
+                <div className={cn('flex min-w-0 flex-col gap-2.5 rounded-lg border border-border/70 bg-background/30 p-3 sm:p-3.5')}>
                   <Label className="text-[11px] font-medium tracking-normal text-muted-foreground">
                     EMOZIONI
                   </Label>
@@ -1566,6 +1606,7 @@ export function DayEditorDialog({
                       {[...presetEmotions.map(item => item.value), ...emotionPrefs.custom].map(value => {
                         const emotion = getEmotion(value);
                         const isSelected = row.emotions.includes(value);
+
                         const color = getTagColor(emotionColorKey(value), emotionPrefs.colors);
                         const managementKey = `${row.id}:${value}`;
                         const isManaged = managedEmotionKey === managementKey;
@@ -1592,6 +1633,8 @@ export function DayEditorDialog({
                               }}
                               className={cn(
                                 'w-full rounded-lg border px-2.5 py-1.5 text-left font-sans tabular-nums text-[13px] leading-4 transition-colors',
+                              // Read-only: tags and emotions are only to look at, so they do not react to the mouse.
+                              readOnly && 'pointer-events-none',
                                 isManaged && 'ring-1 ring-white/35',
                                 !showColor &&
                                   'border-border bg-background/80 text-muted-foreground hover:bg-secondary hover:text-foreground'
@@ -1628,7 +1671,7 @@ export function DayEditorDialog({
                       })}
                   </div>
 
-                  <div className="grid grid-cols-1 items-center gap-2 rounded-lg border border-border/70 bg-background/35 p-2 min-[430px]:grid-cols-[minmax(0,1fr)_auto_auto]">
+                  <div className={cn('grid grid-cols-1 items-center gap-2 rounded-lg border border-border/70 bg-background/35 p-2 min-[430px]:grid-cols-[minmax(0,1fr)_auto_auto]', readOnly && 'hidden')}>
                     <Input
                       value={customEmotionInputs[row.id] ?? ''}
                       onChange={event =>
@@ -1701,17 +1744,24 @@ export function DayEditorDialog({
                     Note trade
                   </Label>
 
-                  <Textarea
-                    ref={resizeNotesTextarea}
-                    value={row.notes}
-                    onChange={(event) => {
-                      resizeNotesTextarea(event.currentTarget);
-                      updateTradeRow(row.id, 'notes', event.target.value);
-                    }}
-                    onBlur={() => persistCurrentRows()}
-                    placeholder="Cosa è successo in questo trade? Narrativa, contesto, cosa rifaresti..."
-                    className="min-h-[90px] resize-none overflow-hidden border-border/70 bg-background/60 text-sm sm:min-h-[110px]"
-                  />
+                  {readOnly ? (
+                    // Read-only: the notes are text to read, not a field to click into.
+                    <p className="min-h-[90px] whitespace-pre-wrap rounded-md border border-border/70 bg-background/60 px-3 py-2 font-sans text-sm leading-relaxed text-foreground sm:min-h-[110px]">
+                      {row.notes.trim() || <span className="text-muted-foreground">—</span>}
+                    </p>
+                  ) : (
+                    <Textarea
+                      ref={resizeNotesTextarea}
+                      value={row.notes}
+                      onChange={(event) => {
+                        resizeNotesTextarea(event.currentTarget);
+                        updateTradeRow(row.id, 'notes', event.target.value);
+                      }}
+                      onBlur={() => persistCurrentRows()}
+                      placeholder="Cosa è successo in questo trade? Narrativa, contesto, cosa rifaresti..."
+                      className="min-h-[90px] resize-none overflow-hidden border-border/70 bg-background/60 text-sm sm:min-h-[110px]"
+                    />
+                  )}
                 </div>
               </div>
             ))}
@@ -1738,6 +1788,15 @@ export function DayEditorDialog({
             </span>
           </div>
           </fieldset>
+
+          <DayReviewPanel
+            showImageRows={!showAnalysisPreview}
+            trades={tradeRows.map((row, index) => ({
+              id: row.id,
+              label: `Trade ${index + 1} · ${row.symbol || '—'}${row.direction ? ` ${row.direction === 'long' ? 'Long' : 'Short'}` : ''} · ${row.time}`,
+              screenshots: row.screenshots,
+            }))}
+          />
         </div>
 
         {readOnly ? (
@@ -1798,6 +1857,7 @@ export function DayEditorDialog({
               Annulla
             </Button>
             <Button
+              autoFocus
               type="button"
               className="bg-loss text-white hover:bg-loss/90"
               onClick={confirmRemoveTradeRow}
@@ -1828,6 +1888,7 @@ export function DayEditorDialog({
               Annulla
             </Button>
             <Button
+              autoFocus
               type="button"
               className="bg-loss text-white hover:bg-loss/90"
               onClick={confirmRemoveScreenshot}
@@ -1859,6 +1920,7 @@ export function DayEditorDialog({
               Annulla
             </Button>
             <Button
+              autoFocus
               type="button"
               className="bg-loss text-white hover:bg-loss/90"
               onClick={confirmRemoveTag}
@@ -1885,6 +1947,7 @@ export function DayEditorDialog({
               Annulla
             </Button>
             <Button
+              autoFocus
               type="button"
               className="bg-loss text-white hover:bg-loss/90"
               onClick={confirmRemoveEmotion}
@@ -1915,6 +1978,7 @@ export function DayEditorDialog({
               Annulla
             </Button>
             <Button
+              autoFocus
               type="button"
               className="bg-loss text-white hover:bg-loss/90"
               onClick={() => {
@@ -1935,11 +1999,17 @@ export function DayEditorDialog({
             setSelectedShareTrade(null);
           }
         }}
+        onCloseAll={() => {
+          // The X closes the recap and the day window under it.
+          setSelectedShareTrade(null);
+          onClose();
+        }}
         trade={selectedShareTrade}
         date={date}
         initialHandle={initialShareHandle}
       />
     </Dialog>
+    </CloseAllProvider>
   );
 }
 

@@ -120,3 +120,25 @@ export function getPreviewImageUrl(url: string): string {
 
   return match ? `https://s3.tradingview.com/snapshots/t/${match[1]}.png` : url;
 }
+
+/**
+ * A typed link as an address, or null when it is not one: "https://…" is kept, "www.tradingview.com/x/…"
+ * gets "https://" in front, anything else (plain text, spaces) is rejected.
+ */
+export function normalizeLink(raw: string): string | null {
+  const text = raw.trim();
+
+  if (!text || /\s/.test(text)) return null;
+
+  const candidate = /^https?:\/\//i.test(text) ? text : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(text) ? `https://${text}` : null;
+
+  if (!candidate) return null;
+
+  try {
+    const url = new URL(candidate);
+
+    return url.hostname.includes('.') ? candidate : null;
+  } catch {
+    return null;
+  }
+}

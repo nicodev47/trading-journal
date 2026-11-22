@@ -22,6 +22,8 @@ const PROGRESS_QUARTERS_KEY = 'eclipsejournal_progress_quarters';
 const CALENDAR_BANK_HOLIDAYS_KEY = 'eclipsejournal_calendar_show_bank_holidays';
 const CALENDAR_MONTHLY_PNL_KEY = 'eclipsejournal_calendar_show_monthly_pnl';
 const ANALYSIS_PREVIEW_KEY = 'eclipsejournal_trade_analysis_preview';
+const TRADE_NOTES_KEY = 'eclipsejournal_show_trade_notes';
+const REVIEWS_KEY = 'eclipsejournal_show_reviews';
 const CALENDAR_EMOTION_VISIBILITY_KEY =
   'eclipsejournal_calendar_show_emotions';
 
@@ -49,6 +51,12 @@ interface StreamerModeContextValue {
   /** Image preview of the analysis links in the trade editor (on unless turned off). */
   showAnalysisPreview: boolean;
   setShowAnalysisPreview: (enabled: boolean) => void;
+  /** The Note column of the trade log (on unless turned off). */
+  showTradeNotes: boolean;
+  setShowTradeNotes: (enabled: boolean) => void;
+  /** Notes and drawings received from a reviewer (on unless turned off): off, the images look as they were sent. */
+  showReviews: boolean;
+  setShowReviews: (enabled: boolean) => void;
 }
 
 const StreamerModeContext = createContext<StreamerModeContextValue | null>(null);
@@ -147,6 +155,38 @@ export function StreamerModeProvider({ children }: { children: ReactNode }) {
     }
   });
 
+  const [showTradeNotes, setShowTradeNotesState] = useState(() => {
+    try {
+      return localStorage.getItem(TRADE_NOTES_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  });
+
+  const [showReviews, setShowReviewsState] = useState(() => {
+    try {
+      return localStorage.getItem(REVIEWS_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(REVIEWS_KEY, String(showReviews));
+    } catch {
+      // The preference remains active for the current session.
+    }
+  }, [showReviews]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TRADE_NOTES_KEY, String(showTradeNotes));
+    } catch {
+      // The preference remains active for the current session.
+    }
+  }, [showTradeNotes]);
+
   useEffect(() => {
     try {
       localStorage.setItem(ANALYSIS_PREVIEW_KEY, String(showAnalysisPreview));
@@ -236,6 +276,10 @@ export function StreamerModeProvider({ children }: { children: ReactNode }) {
       setShowBankHolidays: setShowBankHolidaysState,
       showAnalysisPreview,
       setShowAnalysisPreview: setShowAnalysisPreviewState,
+      showTradeNotes,
+      setShowTradeNotes: setShowTradeNotesState,
+      showReviews,
+      setShowReviews: setShowReviewsState,
     }),
     [
       streamerMode,
@@ -247,6 +291,8 @@ export function StreamerModeProvider({ children }: { children: ReactNode }) {
       showMonthlyPnl,
       showBankHolidays,
       showAnalysisPreview,
+      showTradeNotes,
+      showReviews,
     ]
   );
 
@@ -280,6 +326,10 @@ export function DefaultDisplaySettingsProvider({ children }: { children: ReactNo
       setShowBankHolidays: () => {},
       showAnalysisPreview: true,
       setShowAnalysisPreview: () => {},
+      showTradeNotes: true,
+      setShowTradeNotes: () => {},
+      showReviews: true,
+      setShowReviews: () => {},
     }),
     []
   );

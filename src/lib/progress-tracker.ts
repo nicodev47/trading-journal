@@ -8,7 +8,7 @@ const hasText = (value: string | undefined) => (value ?? '').trim().length > 0;
 export function getDayLevel(entry: DailyAnalysis | undefined): number {
   return (
     Number(hasText(entry?.analysis)) +
-    Number(hasText(entry?.observations)) +
+    Number(hasText(entry?.observations) || Object.values(entry?.tradeNotes ?? {}).some(hasText)) +
     Number((entry?.attachments?.length ?? 0) > 0)
   );
 }

@@ -115,6 +115,56 @@ const extremes = <T extends { pnl: number }>(rows: T[]) => {
 };
 
 /** Plain facts computed from the trades, one line each. */
+/** The longest run of wins (or losses) and the months where it starts and ends. */
+export interface StreakRun {
+  length: number;
+  start: Date | null;
+  end: Date | null;
+}
+
+export function longestRun(trades: Trade[], outcome: 'win' | 'loss'): StreakRun {
+  const sorted = [...trades].sort((a, b) => new Date(a.exitDate).getTime() - new Date(b.exitDate).getTime());
+  let best: StreakRun = { length: 0, start: null, end: null };
+  let run: StreakRun = { length: 0, start: null, end: null };
+
+  sorted.forEach(trade => {
+    const result = getTradeOutcome(trade);
+
+    if (result !== outcome) {
+      run = { length: 0, start: null, end: null };
+      return;
+    }
+
+    const date = new Date(trade.exitDate);
+
+    run = { length: run.length + 1, start: run.start ?? date, end: date };
+
+    if (run.length > best.length) best = { ...run };
+  });
+
+  return best;
+}
+
+const MONTH_NAMES = [
+  'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
+  'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre',
+];
+
+const monthLabel = (date: Date, withYear: boolean) =>
+  `${MONTH_NAMES[date.getMonth()]}${withYear ? ` ${date.getFullYear()}` : ''}`;
+
+/** "nel mese di Giugno", or "tra il mese di Giugno e Luglio" when the run crosses months. */
+export function runPeriod(run: StreakRun): string {
+  if (!run.start || !run.end) return '';
+
+  const withYear = run.start.getFullYear() !== run.end.getFullYear();
+  const sameMonth = run.start.getFullYear() === run.end.getFullYear() && run.start.getMonth() === run.end.getMonth();
+
+  return sameMonth
+    ? ` nel mese di ${monthLabel(run.start, withYear)}`
+    : ` tra il mese di ${monthLabel(run.start, withYear)} e ${monthLabel(run.end, withYear)}`;
+}
+
 export function buildInsights(
   allTrades: Trade[],
   windows: OperatingWindowConfig[]
@@ -252,30 +302,28 @@ export function buildInsights(
 
   // Streaks
   if (stats.longestWinStreak > 0 || stats.longestLoseStreak > 0) {
+    const bestWin = longestRun(trades, 'win');
+    const worstLoss = longestRun(trades, 'loss');
+
     add('streak-best', 'serie', [
       'Serie massima: ',
-      { text: `${stats.longestWinStreak} win`, tone: 'profit' },
-      ' consecutive.',
+      { text: `${bestWin.length} win`, tone: 'profit' },
+      ` consecutive${runPeriod(bestWin)}.`,
     ]);
     add('streak-worst', 'serie', [
       'Serie peggiore: ',
-      { text: `${stats.longestLoseStreak} loss`, tone: 'loss' },
-      ' consecutive.',
-      ...(stats.streakType === 'winning'
-        ? [' Serie in corso: ', strong(`${stats.currentStreak} win`), '.']
-        : stats.streakType === 'losing'
-          ? [' Serie in corso: ', strong(`${stats.currentStreak} loss`), '.']
-          : []),
+      { text: `${worstLoss.length} loss`, tone: 'loss' },
+      ` consecutive${runPeriod(worstLoss)}.`,
     ]);
   }
 
   // Risk
   if (stats.avgWin > 0) {
-    add('average-win', 'rischio', ['Media win: ', { text: `${number(stats.avgWin)} USD`, tone: 'profit' }, '.']);
+    add('average-win', 'rischio', ['Media win: ', { text: `${number(stats.avgWin)} USD`, tone: 'profit' }, ' per trade.']);
   }
 
   if (stats.avgLoss > 0) {
-    add('average-loss', 'rischio', ['Media loss: ', { text: `${number(stats.avgLoss)} USD`, tone: 'loss' }, '.']);
+    add('average-loss', 'rischio', ['Media loss: ', { text: `${number(stats.avgLoss)} USD`, tone: 'loss' }, ' per trade.']);
   } else if (stats.avgWin > 0) {
     add('average-loss', 'rischio', ['Media loss: ', strong('nessuna perdita registrata'), '.']);
   }
