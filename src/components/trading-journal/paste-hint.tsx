@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 const PASTE_HINT_KEY = 'eclipsejournal-paste-hint-seen';
 
 /** TEST: while true the bubble shows every time. Set to false to show it only the first time. */
-const ALWAYS_SHOW = true;
+const ALWAYS_SHOW = false;
 
 const readSeen = () => {
   if (ALWAYS_SHOW) return false;
